@@ -1,0 +1,31 @@
+{
+  "site_name": "Bjorkdal Gold Mine",
+  "site_directory": null,
+  "years": {
+    "first": 2015,
+    "last": 2024,
+    "train_endpoint_last": 2021,
+    "validation_endpoint": 2022,
+    "test_endpoint_first": 2023
+  },
+  "imagery": {
+    "bands": ["B2", "B3", "B4", "B5", "B6", "B7", "B8", "B8A", "B11", "B12"],
+    "pixel_size_metres": 10,
+    "expected_label_values": [0, 255]
+  },
+  "patches": {
+    "size": 128,
+    "stride": 64,
+    "max_invalid_fraction": 0.2,
+    "negative_to_positive_ratio": 3.0,
+    "minimum_negative_patches_per_pair": 1,
+    "sampling_seed": 173
+  },
+  "dataset": {
+    "archive_name": "EuroMineNet.zip",
+    "archive_size_bytes": 18378458649,
+    "archive_md5": "dce6d4663148e5c5ffd630c0683d828a",
+    "license": "CC BY 4.0",
+    "record_doi": "10.14278/rodare.4656"
+  }
+}

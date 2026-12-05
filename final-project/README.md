@@ -1,0 +1,97 @@
+# EuroMineNet Björkdal Pilot
+
+This directory implements the data foundation described in [`proposal.md`](proposal.md) for a
+single-site, future-endpoint evaluation of visible mining-footprint expansion. It deliberately
+does **not** download EuroMineNet: the published archive is 18,378,458,649 bytes (about 18.4 GB),
+so acquisition requires an explicit decision and enough local or Colab storage.
+
+## Current stage
+
+The pipeline now provides:
+
+- the fixed 45 ordered year pairs and endpoint-year split (21 train, 7 validation, 17 test);
+- archive MD5 verification against the RODARE checksum;
+- annual GeoTIFF discovery and image/label/co-registration checks;
+- streaming 10-band normalization statistics using only 2015-2021 inputs;
+- the addition-only target `M_later AND NOT M_earlier` (contraction is not positive change);
+- deterministic 128 × 128 windows at stride 64 with explicit edge coverage;
+- invalid/no-data filtering, positive-patch retention, and seeded negative sampling;
+- compressed patch files and a coordinate-rich CSV manifest for later reconstruction.
+
+Model architecture, augmentation, training, evaluation, and map reconstruction are subsequent
+stages. Keeping them separate makes the split and target semantics testable before GPU work begins.
+
+## Dataset assumptions and unresolved items
+
+The official EuroMineNet utilities expect this layout for each site:
+
+```text
+<site-directory>/
+├── image/Year2015.tif ... image/Year2024.tif
+└── label/Year2015.tif ... label/Year2024.tif
+```
+
+The public code identifies Swedish sites only as `Sweden_1`, `Sweden_2`, and so on. It does not
+currently expose a verified mapping from **Björkdal** to one of those directory IDs. Therefore the
+pipeline requires an explicit `site_root` and `site_directory` remains `null` in
+[`configs/bjorkdal.json`](configs/bjorkdal.json). Do not infer the ID from the train/validation/test
+site lists; verify it from archive metadata, coordinates, or the dataset authors before preparation.
+
+Other recorded assumptions:
+
+- band order is the conventional 10-band Sentinel-2 order
+  `B2,B3,B4,B5,B6,B7,B8,B8A,B11,B12`; verify this against archive metadata before model training;
+- labels may contain `0/255` (official preprocessing convention) or `0/1`;
+- Rasterio validity masks and non-finite values define invalid/no-data pixels;
+- the current benchmark utilities do not expose a cloud-quality layer, so
+  `max_invalid_fraction` is **not** a cloud detector. A documented cloud rule must be added if the
+  archive contains a suitable quality mask; otherwise cloud filtering must remain a study limitation;
+- rasters smaller than one 128-pixel patch fail explicitly rather than introducing an undocumented
+  padding rule.
+
+## Setup and checks
+
+From the repository root:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/pytest
+```
+
+Generate and inspect the immutable temporal plan without any dataset:
+
+```bash
+.venv/bin/eurominenet-pilot pairs \
+  --output final-project/artifacts/manifests/year_pairs.csv
+```
+
+After obtaining the archive separately, verify it before extraction:
+
+```bash
+.venv/bin/eurominenet-pilot checksum /path/to/EuroMineNet.zip
+```
+
+After identifying and extracting only the verified Björkdal site directory:
+
+```bash
+.venv/bin/eurominenet-pilot inspect /path/to/EuroMineNet/<verified-site-id> \
+  --output final-project/artifacts/manifests/site_inventory.json
+
+.venv/bin/eurominenet-pilot prepare \
+  /path/to/EuroMineNet/<verified-site-id> \
+  final-project/artifacts/prepared/bjorkdal
+```
+
+The prepared directory contains `normalization.json`, `patch_manifest.csv`, and `.npz` patches
+partitioned by endpoint split and year pair. Paths under `data/`, `artifacts/`, `outputs/`, and
+`checkpoints/` are ignored by Git to prevent accidental commits of imagery and generated binaries.
+
+## Provenance
+
+- Dataset record: [RODARE DOI 10.14278/rodare.4656](https://doi.org/10.14278/rodare.4656)
+- Official utilities: [AI4RS/EuroMineNet](https://github.com/AI4RS/EuroMineNet)
+- Dataset license: Creative Commons Attribution 4.0
+
+The proposal contains the full paper and dataset citations. Preserve the original files and their
+attribution when creating any derived subset or figure.
