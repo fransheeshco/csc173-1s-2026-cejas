@@ -1,7 +1,6 @@
 from collections import Counter
 
 import pytest
-
 from eurominenet_pilot.splits import YearPair, generate_pairs
 
 

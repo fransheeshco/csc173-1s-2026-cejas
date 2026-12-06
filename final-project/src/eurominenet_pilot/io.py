@@ -63,18 +63,22 @@ def read_label(path: Path) -> tuple[NDArray[np.generic], RasterSpec]:
     return data, spec
 
 
-def validate_site(site_root: Path, years: range = range(2015, 2025), bands: int = 10) -> dict[str, Any]:
+def validate_site(
+    site_root: Path, years: range = range(2015, 2025), bands: int = 10
+) -> dict[str, Any]:
     missing: list[str] = []
     records: list[dict[str, Any]] = []
     reference: RasterSpec | None = None
     for year in years:
         image_path, label_path = annual_paths(site_root, year)
+        year_missing = False
         for path in (image_path, label_path):
             if not path.is_file():
                 missing.append(str(path))
-        if missing:
+                year_missing = True
+        if year_missing:
             continue
-        image, valid, image_spec = read_image(image_path)
+        _image, valid, image_spec = read_image(image_path)
         label, label_spec = read_label(label_path)
         if image_spec.count != bands:
             raise ValueError(f"{image_path} has {image_spec.count} bands; expected {bands}")

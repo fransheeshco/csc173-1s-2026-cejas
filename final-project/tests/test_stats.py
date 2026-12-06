@@ -1,5 +1,4 @@
 import numpy as np
-
 from eurominenet_pilot.stats import RunningBandStats
 
 

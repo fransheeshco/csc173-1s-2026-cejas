@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from eurominenet_pilot.targets import expansion_mask
 
 

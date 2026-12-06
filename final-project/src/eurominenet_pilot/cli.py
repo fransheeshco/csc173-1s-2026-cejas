@@ -8,8 +8,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .acquisition import ARCHIVE_MD5, inventory_archive, verify_archive
+from .environment import environment_report
+from .identity import rank_site_candidates
 from .io import validate_site
-from .prepare import file_md5, prepare_patches
+from .prepare import prepare_patches
 from .splits import generate_pairs
 
 
@@ -33,9 +36,37 @@ def build_parser() -> argparse.ArgumentParser:
     pairs = subparsers.add_parser("pairs", help="write the predeclared 45-pair endpoint split")
     pairs.add_argument("--output", type=Path)
 
-    checksum = subparsers.add_parser("checksum", help="verify an already-downloaded archive")
+    archive = subparsers.add_parser("archive", help="read-only archive verification and inventory")
+    archive_commands = archive.add_subparsers(dest="archive_command", required=True)
+
+    verify = archive_commands.add_parser("verify", help="verify size, MD5, and ZIP readability")
+    verify.add_argument("archive", type=Path)
+    verify.add_argument("--output", type=Path)
+
+    inventory = archive_commands.add_parser("inventory", help="list sites without extracting data")
+    inventory.add_argument("archive", type=Path)
+    inventory.add_argument("--output", type=Path)
+
+    checksum = subparsers.add_parser("checksum", help="legacy digest-only archive check")
     checksum.add_argument("archive", type=Path)
-    checksum.add_argument("--expected", default="dce6d4663148e5c5ffd630c0683d828a")
+    checksum.add_argument("--expected", default=ARCHIVE_MD5)
+
+    locate = subparsers.add_parser("locate-site", help="rank anonymous site folders spatially")
+    locate.add_argument("dataset_root", type=Path)
+    locate.add_argument("--latitude", type=float)
+    locate.add_argument("--longitude", type=float)
+    locate.add_argument("--coordinate-source")
+    locate.add_argument(
+        "--config",
+        type=Path,
+        default=Path("final-project/configs/bjorkdal.json"),
+    )
+    locate.add_argument("--country-prefix", default="Sweden_")
+    locate.add_argument("--output", type=Path)
+
+    environment = subparsers.add_parser("environment", help="record runtime and storage readiness")
+    environment.add_argument("--storage-path", type=Path, default=Path.cwd())
+    environment.add_argument("--output", type=Path)
 
     inspect = subparsers.add_parser("inspect", help="validate annual files and co-registration")
     inspect.add_argument("site_root", type=Path)
@@ -53,7 +84,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
     if args.command == "pairs":
         rows = [pair.__dict__ for pair in generate_pairs()]
         if args.output is None:
@@ -66,14 +98,57 @@ def main(argv: list[str] | None = None) -> int:
                 writer.writerows(rows)
         return 0
     if args.command == "checksum":
-        actual = file_md5(args.archive)
-        print(actual)
-        return 0 if actual.lower() == args.expected.lower() else 1
+        receipt = verify_archive(
+            args.archive,
+            expected_size=args.archive.stat().st_size,
+            expected_md5=args.expected,
+        )
+        print(receipt["md5"])
+        return 0 if receipt["checks"]["md5_matches"] else 1
+    if args.command == "archive":
+        if args.archive_command == "verify":
+            receipt = verify_archive(args.archive)
+            _write_json(receipt, args.output)
+            return 0 if receipt["verified"] else 1
+        if args.archive_command == "inventory":
+            _write_json(inventory_archive(args.archive), args.output)
+            return 0
+    if args.command == "locate-site":
+        config_location = _load_config(args.config)["reference_location_wgs84"]
+        overrides = (args.latitude, args.longitude, args.coordinate_source)
+        if any(value is not None for value in overrides) and not all(
+            value is not None for value in overrides
+        ):
+            parser.error(
+                "latitude, longitude, and coordinate-source must be supplied together when overriding config"
+            )
+        latitude = args.latitude if args.latitude is not None else config_location["latitude"]
+        longitude = args.longitude if args.longitude is not None else config_location["longitude"]
+        coordinate_source = args.coordinate_source or (
+            f"{config_location['source_title']}; {config_location['source_url']}"
+        )
+        report = rank_site_candidates(
+            args.dataset_root,
+            latitude=latitude,
+            longitude=longitude,
+            coordinate_source=coordinate_source,
+            country_prefix=args.country_prefix,
+        )
+        _write_json(report, args.output)
+        return 0 if report["unique_spatial_match"] is not None else 2
+    if args.command == "environment":
+        _write_json(environment_report(args.storage_path), args.output)
+        return 0
     if args.command == "inspect":
         _write_json(validate_site(args.site_root), args.output)
         return 0
     if args.command == "prepare":
-        print(json.dumps(prepare_patches(args.site_root, args.output_root, _load_config(args.config)), indent=2))
+        print(
+            json.dumps(
+                prepare_patches(args.site_root, args.output_root, _load_config(args.config)),
+                indent=2,
+            )
+        )
         return 0
     raise AssertionError("unreachable")
 

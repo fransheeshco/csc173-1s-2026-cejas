@@ -18,14 +18,6 @@ from .targets import expansion_mask
 from .tiling import PatchWindow, generate_windows
 
 
-def file_md5(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
-    digest = hashlib.md5()  # noqa: S324 - required to verify the publisher's checksum
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(chunk_size), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def calculate_training_stats(site_root: Path, bands: int = 10) -> RunningBandStats:
     stats = RunningBandStats.empty(bands)
     # Every input year appearing in training pairs is 2015-2021. Later years are excluded.
@@ -110,8 +102,12 @@ def prepare_patches(site_root: Path, output_root: Path, config: dict[str, Any]) 
             cs = slice(window.col, window.col + window.width)
             patch_id = _patch_id(pair, window)
             path = pair_dir / f"{patch_id}.npz"
-            normalized_a = (image_a[:, rs, cs] - stats.mean[:, None, None]) / stats.std[:, None, None]
-            normalized_b = (image_b[:, rs, cs] - stats.mean[:, None, None]) / stats.std[:, None, None]
+            normalized_a = (image_a[:, rs, cs] - stats.mean[:, None, None]) / stats.std[
+                :, None, None
+            ]
+            normalized_b = (image_b[:, rs, cs] - stats.mean[:, None, None]) / stats.std[
+                :, None, None
+            ]
             np.savez_compressed(
                 path,
                 image_a=normalized_a.astype(np.float32),

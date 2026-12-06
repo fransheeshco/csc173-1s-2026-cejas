@@ -1,5 +1,4 @@
 import pytest
-
 from eurominenet_pilot.tiling import axis_starts, generate_windows
 
 

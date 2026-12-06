@@ -12,9 +12,7 @@ def binary_mask(mask: NDArray[np.generic]) -> NDArray[np.bool_]:
     return np.asarray(mask != 0, dtype=np.bool_)
 
 
-def expansion_mask(
-    earlier: NDArray[np.generic], later: NDArray[np.generic]
-) -> NDArray[np.uint8]:
+def expansion_mask(earlier: NDArray[np.generic], later: NDArray[np.generic]) -> NDArray[np.uint8]:
     """Compute E(a,b) = M_b AND NOT M_a without counting contraction."""
     if earlier.shape != later.shape:
         raise ValueError(f"label shapes do not match: {earlier.shape} vs {later.shape}")

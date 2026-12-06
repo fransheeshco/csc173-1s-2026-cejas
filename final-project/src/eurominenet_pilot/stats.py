@@ -15,7 +15,7 @@ class RunningBandStats:
     m2: NDArray[np.float64]
 
     @classmethod
-    def empty(cls, bands: int) -> "RunningBandStats":
+    def empty(cls, bands: int) -> RunningBandStats:
         if bands <= 0:
             raise ValueError("bands must be positive")
         return cls(0, np.zeros(bands, dtype=np.float64), np.zeros(bands, dtype=np.float64))

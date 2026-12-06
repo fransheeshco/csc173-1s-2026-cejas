@@ -10,7 +10,10 @@ so acquisition requires an explicit decision and enough local or Colab storage.
 The pipeline now provides:
 
 - the fixed 45 ordered year pairs and endpoint-year split (21 train, 7 validation, 17 test);
-- archive MD5 verification against the RODARE checksum;
+- structured archive size, MD5, and ZIP verification against the RODARE record;
+- central-directory inventory without extracting the 18.4 GB archive;
+- evidence-producing spatial ranking of anonymous Swedish site folders;
+- a local/Colab environment and storage readiness report;
 - annual GeoTIFF discovery and image/label/co-registration checks;
 - streaming 10-band normalization statistics using only 2015-2021 inputs;
 - the addition-only target `M_later AND NOT M_earlier` (contraction is not positive change);
@@ -20,6 +23,10 @@ The pipeline now provides:
 
 Model architecture, augmentation, training, evaluation, and map reconstruction are subsequent
 stages. Keeping them separate makes the split and target semantics testable before GPU work begins.
+
+The acquisition and identity procedure is documented in
+[`docs/acquisition-readiness.md`](docs/acquisition-readiness.md). The tools do not download the
+archive and do not write a guessed Björkdal site ID into the configuration.
 
 ## Dataset assumptions and unresolved items
 
@@ -35,7 +42,8 @@ The public code identifies Swedish sites only as `Sweden_1`, `Sweden_2`, and so 
 currently expose a verified mapping from **Björkdal** to one of those directory IDs. Therefore the
 pipeline requires an explicit `site_root` and `site_directory` remains `null` in
 [`configs/bjorkdal.json`](configs/bjorkdal.json). Do not infer the ID from the train/validation/test
-site lists; verify it from archive metadata, coordinates, or the dataset authors before preparation.
+site lists; verify it from archive metadata, the configured and cited WGS84 reference point, or the
+dataset authors before preparation.
 
 Other recorded assumptions:
 
@@ -59,6 +67,12 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
+Install the model-training stack only where it is needed:
+
+```bash
+.venv/bin/python -m pip install -e '.[training,dev]'
+```
+
 Generate and inspect the immutable temporal plan without any dataset:
 
 ```bash
@@ -66,10 +80,22 @@ Generate and inspect the immutable temporal plan without any dataset:
   --output final-project/artifacts/manifests/year_pairs.csv
 ```
 
-After obtaining the archive separately, verify it before extraction:
+Record local environment and storage readiness:
 
 ```bash
-.venv/bin/eurominenet-pilot checksum /path/to/EuroMineNet.zip
+.venv/bin/eurominenet-pilot environment \
+  --storage-path /path/to/local/data \
+  --output final-project/artifacts/readiness/environment.json
+```
+
+After obtaining the archive separately, verify and inventory it before extraction:
+
+```bash
+.venv/bin/eurominenet-pilot archive verify /path/to/EuroMineNet.zip \
+  --output final-project/artifacts/readiness/archive-receipt.json
+
+.venv/bin/eurominenet-pilot archive inventory /path/to/EuroMineNet.zip \
+  --output final-project/artifacts/readiness/archive-inventory.json
 ```
 
 After identifying and extracting only the verified Björkdal site directory:

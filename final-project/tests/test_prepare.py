@@ -3,9 +3,8 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
-from rasterio.transform import from_origin
-
 from eurominenet_pilot.prepare import prepare_patches
+from rasterio.transform import from_origin
 
 
 def _write_fixture_site(root: Path) -> None:

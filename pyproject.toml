@@ -14,7 +14,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10"]
+training = [
+  "matplotlib>=3.8,<4",
+  "scikit-learn>=1.4,<2",
+  "torch>=2.2,<3",
+  "torchvision>=0.17,<1",
+]
+dev = [
+  "pytest>=8,<10",
+  "ruff>=0.8,<1",
+]
 
 [project.scripts]
 eurominenet-pilot = "eurominenet_pilot.cli:main"
@@ -28,3 +37,7 @@ where = ["final-project/src"]
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["final-project/tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
