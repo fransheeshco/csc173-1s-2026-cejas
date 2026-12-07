@@ -63,6 +63,28 @@ def read_label(path: Path) -> tuple[NDArray[np.generic], RasterSpec]:
     return data, spec
 
 
+def _identity_transform() -> tuple[float, ...]:
+    return (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+
+def _label_alignment(image_spec: RasterSpec, label_spec: RasterSpec, year: int) -> str:
+    """Validate georeferencing when present, otherwise accept paired pixel alignment.
+
+    EuroMineNet label TIFFs can omit CRS and transform metadata while retaining the same raster
+    dimensions and pixel ordering as their paired images. A label with any explicit spatial
+    metadata must match the image exactly; a fully ungeoreferenced label is accepted only by the
+    benchmark's paired-file contract and matching dimensions.
+    """
+    label_has_spatial_metadata = (
+        label_spec.crs is not None or label_spec.transform != _identity_transform()
+    )
+    if not label_has_spatial_metadata:
+        return "paired_pixel_grid_without_label_georeferencing"
+    if image_spec.crs != label_spec.crs or image_spec.transform != label_spec.transform:
+        raise ValueError(f"image/label georeferencing differs for {year}")
+    return "explicit_georeferencing_match"
+
+
 def validate_site(
     site_root: Path, years: range = range(2015, 2025), bands: int = 10
 ) -> dict[str, Any]:
@@ -84,8 +106,7 @@ def validate_site(
             raise ValueError(f"{image_path} has {image_spec.count} bands; expected {bands}")
         if image_spec.width != label_spec.width or image_spec.height != label_spec.height:
             raise ValueError(f"image/label dimensions differ for {year}")
-        if image_spec.crs != label_spec.crs or image_spec.transform != label_spec.transform:
-            raise ValueError(f"image/label georeferencing differs for {year}")
+        label_alignment = _label_alignment(image_spec, label_spec, year)
         if reference is None:
             reference = image_spec
         elif (
@@ -105,6 +126,7 @@ def validate_site(
                 "label": str(label_path),
                 "valid_fraction": float(valid.mean()),
                 "label_values": unique_labels,
+                "label_alignment": label_alignment,
             }
         )
     if missing:

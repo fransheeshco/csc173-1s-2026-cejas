@@ -1,8 +1,23 @@
 # Dataset acquisition and Björkdal identity gate
 
-This stage prepares the project to receive EuroMineNet without downloading it automatically. The
-18.4 GB archive remains an explicit, user-approved acquisition because it requires meaningful disk
-space and network time.
+This stage prepared the project to receive EuroMineNet without downloading it to the local device.
+The full 18.4 GB archive was handled in ephemeral Colab storage. Only the verified Björkdal site
+package and provenance receipts are retained in Google Drive.
+
+## Verified checkpoint
+
+The completed acquisition checkpoint is:
+
+- site identity: `Sweden_7` (unique raster containing the cited Björkdal point, about 0.57 km from
+  raster centroid, followed by visual RGB/mask confirmation);
+- raw site package: `bjorkdal-sweden_7-2015-2024.tar`, 39,464,960 bytes;
+- SHA-256: `8e9672b13403c4a5d1144f4c0fabe628b6e2e222e93c565b1f040144a5cea846`;
+- durable location: `EuroMineNet-Bjorkdal/acquisition-v1/raw-site/` in Google Drive;
+- evidence: manifest, acquisition receipt, archive receipt/inventory, quicklook, candidate report,
+  and identity report in the adjacent Drive receipts folder.
+
+Do not repeat the full-dataset download for preprocessing. Use the site-only package through the
+Colab notebook in `notebooks/bjorkdal_preprocessing.ipynb`.
 
 ## Before downloading
 
@@ -65,7 +80,7 @@ The tool transforms each 2015 raster boundary to WGS84, reports whether it conta
 point, and ranks candidates by centroid distance. It intentionally does not modify
 `configs/bjorkdal.json`.
 
-Before setting `site_directory`, a person must also:
+The identity review completed these checks before setting `site_directory`:
 
 - open the unique spatial candidate in QGIS;
 - compare the RGB image and footprint mask with a reliable Björkdal map or boundary;
@@ -73,8 +88,8 @@ Before setting `site_directory`, a person must also:
 - save a short identity note with the coordinate citation, candidate report, and screenshots; and
 - have the identity note reviewed before preprocessing begins.
 
-If no raster contains the reference point or multiple rasters do, keep `site_directory` as `null`
-and resolve the ambiguity with archive metadata or the EuroMineNet authors.
+If the dataset is replaced or its rasters are regenerated, repeat this identity gate rather than
+assuming the anonymous folder mapping remains stable.
 
 ## Cloud and invalid-data boundary
 
@@ -82,3 +97,8 @@ This stage does not recreate Sentinel-2 composites in Google Earth Engine. If th
 contains a documented cloud-quality layer, add and test its declared rule before preparation. If it
 does not, filter only Rasterio validity masks, NoData, and non-finite pixels and report the lack of
 automated cloud filtering as a limitation.
+
+The verified Björkdal package has no separate cloud-quality layer. The pilot therefore applies only
+the invalid-data rule above and records the absence of automated cloud filtering as a limitation.
+Its labels also lack CRS and geotransform metadata; the pipeline requires pixel-dimension alignment
+for those labels and rejects conflicting explicit spatial metadata.

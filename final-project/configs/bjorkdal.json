@@ -1,6 +1,16 @@
 {
   "site_name": "Bjorkdal Gold Mine",
-  "site_directory": null,
+  "site_directory": "Sweden_7",
+  "site_identity": {
+    "status": "verified",
+    "verified_on": "2026-12-06",
+    "method": "unique containing raster followed by visual confirmation",
+    "centroid_distance_km": 0.57,
+    "evidence": [
+      "site-identity-report.json",
+      "sweden_7-2015-quicklook.png"
+    ]
+  },
   "reference_location_wgs84": {
     "latitude": 64.9352777778,
     "longitude": 20.5905555556,

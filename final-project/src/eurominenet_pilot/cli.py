@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .acquisition import ARCHIVE_MD5, inventory_archive, verify_archive
+from .cache import package_directory
 from .environment import environment_report
 from .identity import rank_site_candidates
 from .io import validate_site
@@ -80,6 +81,14 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("final-project/configs/bjorkdal.json"),
     )
+
+    package_cache = subparsers.add_parser(
+        "package-cache", help="create a deterministic Drive-friendly prepared-data archive"
+    )
+    package_cache.add_argument("source_root", type=Path)
+    package_cache.add_argument("archive", type=Path)
+    package_cache.add_argument("--arcname")
+    package_cache.add_argument("--receipt", type=Path)
     return parser
 
 
@@ -146,6 +155,19 @@ def main(argv: list[str] | None = None) -> int:
         print(
             json.dumps(
                 prepare_patches(args.site_root, args.output_root, _load_config(args.config)),
+                indent=2,
+            )
+        )
+        return 0
+    if args.command == "package-cache":
+        print(
+            json.dumps(
+                package_directory(
+                    args.source_root,
+                    args.archive,
+                    arcname=args.arcname,
+                    receipt_path=args.receipt,
+                ),
                 indent=2,
             )
         )

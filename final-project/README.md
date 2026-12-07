@@ -1,9 +1,9 @@
 # EuroMineNet Björkdal Pilot
 
 This directory implements the data foundation described in [`proposal.md`](proposal.md) for a
-single-site, future-endpoint evaluation of visible mining-footprint expansion. It deliberately
-does **not** download EuroMineNet: the published archive is 18,378,458,649 bytes (about 18.4 GB),
-so acquisition requires an explicit decision and enough local or Colab storage.
+single-site, future-endpoint evaluation of visible mining-footprint expansion. The full 18.4 GB
+EuroMineNet archive is not stored locally or in Git. A verified, site-only Björkdal package is kept
+in Google Drive and staged temporarily into Colab when preprocessing is run.
 
 ## Current stage
 
@@ -20,15 +20,16 @@ The pipeline now provides:
 - deterministic 128 × 128 windows at stride 64 with explicit edge coverage;
 - invalid/no-data filtering, positive-patch retention, and seeded negative sampling;
 - compressed patch files and a coordinate-rich CSV manifest for later reconstruction.
+- a reproducible Colab preprocessing notebook and deterministic, checksummed Drive cache archive.
 
 Model architecture, augmentation, training, evaluation, and map reconstruction are subsequent
 stages. Keeping them separate makes the split and target semantics testable before GPU work begins.
 
 The acquisition and identity procedure is documented in
-[`docs/acquisition-readiness.md`](docs/acquisition-readiness.md). The tools do not download the
-archive and do not write a guessed Björkdal site ID into the configuration.
+[`docs/acquisition-readiness.md`](docs/acquisition-readiness.md). Björkdal is now verified as
+`Sweden_7`; this is evidence-backed rather than inferred from the benchmark split lists.
 
-## Dataset assumptions and unresolved items
+## Dataset assumptions and limitations
 
 The official EuroMineNet utilities expect this layout for each site:
 
@@ -38,18 +39,20 @@ The official EuroMineNet utilities expect this layout for each site:
 └── label/Year2015.tif ... label/Year2024.tif
 ```
 
-The public code identifies Swedish sites only as `Sweden_1`, `Sweden_2`, and so on. It does not
-currently expose a verified mapping from **Björkdal** to one of those directory IDs. Therefore the
-pipeline requires an explicit `site_root` and `site_directory` remains `null` in
-[`configs/bjorkdal.json`](configs/bjorkdal.json). Do not infer the ID from the train/validation/test
-site lists; verify it from archive metadata, the configured and cited WGS84 reference point, or the
-dataset authors before preparation.
+The public code identifies Swedish sites only as `Sweden_1`, `Sweden_2`, and so on. Spatial ranking
+against the cited mine coordinate found `Sweden_7` as the unique containing raster, with its raster
+centroid approximately 0.57 km from the reference point. An RGB/mask quicklook then confirmed the
+open-pit footprint. The evidence filenames and method are recorded in
+[`configs/bjorkdal.json`](configs/bjorkdal.json).
 
 Other recorded assumptions:
 
 - band order is the conventional 10-band Sentinel-2 order
   `B2,B3,B4,B5,B6,B7,B8,B8A,B11,B12`; verify this against archive metadata before model training;
 - labels may contain `0/255` (official preprocessing convention) or `0/1`;
+- the Björkdal label GeoTIFFs have no CRS or geotransform. They are accepted only because their
+  pixel dimensions match their paired images; any label carrying explicit spatial metadata must
+  still match the image exactly. This publisher limitation is recorded in the run report;
 - Rasterio validity masks and non-finite values define invalid/no-data pixels;
 - the current benchmark utilities do not expose a cloud-quality layer, so
   `max_invalid_fraction` is **not** a cloud detector. A documented cloud rule must be added if the
@@ -105,8 +108,25 @@ After identifying and extracting only the verified Björkdal site directory:
   --output final-project/artifacts/manifests/site_inventory.json
 
 .venv/bin/eurominenet-pilot prepare \
-  /path/to/EuroMineNet/<verified-site-id> \
+  /path/to/EuroMineNet/Sweden_7 \
   final-project/artifacts/prepared/bjorkdal
+```
+
+For the low-storage workflow, open
+[`notebooks/bjorkdal_preprocessing.ipynb`](notebooks/bjorkdal_preprocessing.ipynb) in
+[Google Colab](https://colab.research.google.com/github/fransheeshco/csc173-1s-2026-cejas/blob/development-branch/final-project/notebooks/bjorkdal_preprocessing.ipynb).
+It copies the small verified site package from Drive to ephemeral `/content`, verifies its SHA-256,
+prepares the 45 temporal pairs, runs leakage and patch-quality assertions, and writes only a
+compressed cache plus receipt back to Drive. Re-running the notebook does not require the full
+EuroMineNet download.
+
+To package an equivalent prepared directory outside the notebook:
+
+```bash
+.venv/bin/eurominenet-pilot package-cache \
+  final-project/artifacts/prepared/bjorkdal \
+  /path/to/Drive/prepared/bjorkdal-prepared.tar.gz \
+  --receipt /path/to/Drive/prepared/bjorkdal-prepared-receipt.json
 ```
 
 The prepared directory contains `normalization.json`, `patch_manifest.csv`, and `.npz` patches
