@@ -28,6 +28,9 @@ stages. Keeping them separate makes the split and target semantics testable befo
 The acquisition and identity procedure is documented in
 [`docs/acquisition-readiness.md`](docs/acquisition-readiness.md). Björkdal is now verified as
 `Sweden_7`; this is evidence-backed rather than inferred from the benchmark split lists.
+The first full preprocessing run is recorded in
+[`docs/preprocessing-checkpoint.md`](docs/preprocessing-checkpoint.md): 2,060 selected patches were
+packaged into a verified 495.9 MB Drive cache.
 
 ## Dataset assumptions and limitations
 

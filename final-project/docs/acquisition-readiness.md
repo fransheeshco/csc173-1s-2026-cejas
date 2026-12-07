@@ -21,8 +21,9 @@ Colab notebook in `notebooks/bjorkdal_preprocessing.ipynb`.
 
 ## Before downloading
 
-1. Use Python 3.11 for local development and Colab training. Python 3.10–3.12 is supported by the
-   planned geospatial and PyTorch stack.
+1. Use the repository's Python 3.11 environment for local development. The preprocessing notebook
+   has also been executed successfully with Colab's Python 3.13 runtime; validate the separate
+   PyTorch training stack in Colab before beginning model experiments.
 2. Keep enough local capacity for the 18.4 GB archive, extracted data, and temporary extraction
    overhead. The readiness command uses a conservative minimum of three times the archive size.
    Do not place source imagery inside Git.
