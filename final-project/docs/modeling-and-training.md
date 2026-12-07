@@ -59,3 +59,9 @@ After the smoke gate passes, full runs should follow one model and one seed at a
 prepared archive and durable run receipts/checkpoints in Drive, but copy the prepared cache to
 `/content` before each run to avoid slow per-patch Drive reads. Delete the ephemeral extraction
 when the Colab runtime is no longer needed.
+
+`notebooks/model_training.ipynb` enforces that pattern and refuses full training without a GPU.
+After every completed epoch it atomically replaces `latest-training-state.pt`, which contains the
+model, optimizer, mixed-precision scaler, random-number states, history, and early-stopping state.
+The best validation model is stored separately as `best-validation-loss.pt`. If Colab disconnects,
+run the same notebook with the same model and seed; it resumes at the next unfinished epoch.

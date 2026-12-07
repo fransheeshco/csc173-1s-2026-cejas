@@ -150,6 +150,12 @@ verified prepared cache from Drive to ephemeral `/content`, runs the PyTorch-spe
 trains one batch for each architecture. Smoke checkpoints remain ephemeral; only a small receipt is
 written back to Drive. The smoke metrics are wiring checks and must not be reported as results.
 
+After the smoke gate passes, use
+[`notebooks/model_training.ipynb`](notebooks/model_training.ipynb) with a Colab GPU. It runs one
+predeclared model/seed combination at a time, stages patches under ephemeral `/content`, and
+atomically saves the latest completed epoch plus the best validation checkpoint to Drive. Re-running
+the same model/seed automatically resumes an interrupted job; the test split remains locked.
+
 The prepared directory contains `normalization.json`, `patch_manifest.csv`, and `.npz` patches
 partitioned by endpoint split and year pair. Paths under `data/`, `artifacts/`, `outputs/`, and
 `checkpoints/` are ignored by Git to prevent accidental commits of imagery and generated binaries.

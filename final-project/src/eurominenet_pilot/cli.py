@@ -107,6 +107,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="run one non-final epoch with only this many train and validation batches",
     )
+    train.add_argument(
+        "--resume",
+        action="store_true",
+        help="resume an interrupted run from its latest completed epoch",
+    )
     return parser
 
 
@@ -200,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
             args.seed,
             _load_config(args.config),
             smoke_batches=args.smoke_batches,
+            resume=args.resume,
         )
         print(json.dumps(result, indent=2))
         return 0
