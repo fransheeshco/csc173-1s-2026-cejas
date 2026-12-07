@@ -89,6 +89,24 @@ def build_parser() -> argparse.ArgumentParser:
     package_cache.add_argument("archive", type=Path)
     package_cache.add_argument("--arcname")
     package_cache.add_argument("--receipt", type=Path)
+
+    train = subparsers.add_parser(
+        "train", help="train one predeclared model without accessing the test split"
+    )
+    train.add_argument("prepared_root", type=Path)
+    train.add_argument("output_root", type=Path)
+    train.add_argument("--model", choices=("early_fusion", "siamese"), required=True)
+    train.add_argument("--seed", type=int, default=173)
+    train.add_argument(
+        "--config",
+        type=Path,
+        default=Path("final-project/configs/training.json"),
+    )
+    train.add_argument(
+        "--smoke-batches",
+        type=int,
+        help="run one non-final epoch with only this many train and validation batches",
+    )
     return parser
 
 
@@ -171,6 +189,19 @@ def main(argv: list[str] | None = None) -> int:
                 indent=2,
             )
         )
+        return 0
+    if args.command == "train":
+        from .training import run_training
+
+        result = run_training(
+            args.prepared_root,
+            args.output_root,
+            args.model,
+            args.seed,
+            _load_config(args.config),
+            smoke_batches=args.smoke_batches,
+        )
+        print(json.dumps(result, indent=2))
         return 0
     raise AssertionError("unreachable")
 

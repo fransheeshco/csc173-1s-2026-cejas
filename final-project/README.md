@@ -20,10 +20,17 @@ The pipeline now provides:
 - deterministic 128 × 128 windows at stride 64 with explicit edge coverage;
 - invalid/no-data filtering, positive-patch retention, and seeded negative sampling;
 - compressed patch files and a coordinate-rich CSV manifest for later reconstruction.
-- a reproducible Colab preprocessing notebook and deterministic, checksummed Drive cache archive.
+- a reproducible Colab preprocessing notebook and deterministic, checksummed Drive cache archive;
+- proposal-defined shared-encoder Siamese and matched early-fusion ResNet-18 U-Nets;
+- symmetric pretrained initialization for the early-fusion temporal halves;
+- synchronized pair augmentation, masked BCE-Dice loss, and training-only class weighting;
+- validation-loss early stopping and validation-only decision-threshold selection;
+- an explicit loader guard that locks the test partition until final evaluation; and
+- a Colab smoke notebook that keeps patches and checkpoints off the local device.
 
-Model architecture, augmentation, training, evaluation, and map reconstruction are subsequent
-stages. Keeping them separate makes the split and target semantics testable before GPU work begins.
+Full multi-seed training, locked test evaluation, and map reconstruction remain subsequent stages.
+Keeping those stages separate makes the split, target, and model semantics testable before any
+reported experiment is run.
 
 The acquisition and identity procedure is documented in
 [`docs/acquisition-readiness.md`](docs/acquisition-readiness.md). Björkdal is now verified as
@@ -31,6 +38,8 @@ The acquisition and identity procedure is documented in
 The first full preprocessing run is recorded in
 [`docs/preprocessing-checkpoint.md`](docs/preprocessing-checkpoint.md): 2,060 selected patches were
 packaged into a verified 495.9 MB Drive cache.
+The model definitions and experiment controls are recorded in
+[`docs/modeling-and-training.md`](docs/modeling-and-training.md).
 
 ## Dataset assumptions and limitations
 
@@ -131,6 +140,12 @@ To package an equivalent prepared directory outside the notebook:
   /path/to/Drive/prepared/bjorkdal-prepared.tar.gz \
   --receipt /path/to/Drive/prepared/bjorkdal-prepared-receipt.json
 ```
+
+Before a full GPU experiment, open
+[`notebooks/model_smoke_test.ipynb`](notebooks/model_smoke_test.ipynb) in Colab. It copies the
+verified prepared cache from Drive to ephemeral `/content`, runs the PyTorch-specific tests, and
+trains one batch for each architecture. Smoke checkpoints remain ephemeral; only a small receipt is
+written back to Drive. The smoke metrics are wiring checks and must not be reported as results.
 
 The prepared directory contains `normalization.json`, `patch_manifest.csv`, and `.npz` patches
 partitioned by endpoint split and year pair. Paths under `data/`, `artifacts/`, `outputs/`, and
