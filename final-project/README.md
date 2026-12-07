@@ -40,6 +40,9 @@ The first full preprocessing run is recorded in
 packaged into a verified 495.9 MB Drive cache.
 The model definitions and experiment controls are recorded in
 [`docs/modeling-and-training.md`](docs/modeling-and-training.md).
+The first Colab model smoke gate is recorded in
+[`docs/model-smoke-checkpoint.md`](docs/model-smoke-checkpoint.md); both architectures completed
+without accessing the held-out test split.
 
 ## Dataset assumptions and limitations
 
