@@ -1,0 +1,33 @@
+{
+  "models": ["early_fusion", "siamese"],
+  "pretrained_encoder": true,
+  "seeds": [173, 317, 911],
+  "optimization": {
+    "optimizer": "AdamW",
+    "learning_rate": 0.0003,
+    "weight_decay": 0.0001,
+    "batch_size": 8,
+    "gradient_accumulation_steps": 2,
+    "maximum_epochs": 40,
+    "early_stopping_patience": 7,
+    "mixed_precision": true
+  },
+  "loss": {
+    "bce_weight": 0.5,
+    "dice_weight": 0.5,
+    "positive_class_weight_source": "training valid pixels only"
+  },
+  "augmentation": {
+    "synchronized_horizontal_flip": true,
+    "synchronized_vertical_flip": true,
+    "synchronized_quarter_turn_rotation": true
+  },
+  "threshold_selection": {
+    "split": "validation",
+    "metric": "addition_f1",
+    "minimum": 0.05,
+    "maximum": 0.95,
+    "step": 0.05
+  },
+  "test_access": "locked until model, optimizer, stopping rule, and threshold are fixed"
+}

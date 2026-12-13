@@ -1,0 +1,49 @@
+{
+  "site_name": "Bjorkdal Gold Mine",
+  "site_directory": "Sweden_7",
+  "site_identity": {
+    "status": "verified",
+    "verified_on": "2026-12-06",
+    "method": "unique containing raster followed by visual confirmation",
+    "centroid_distance_km": 0.57,
+    "evidence": [
+      "site-identity-report.json",
+      "sweden_7-2015-quicklook.png"
+    ]
+  },
+  "reference_location_wgs84": {
+    "latitude": 64.9352777778,
+    "longitude": 20.5905555556,
+    "source_title": "NI 43-101 Technical Report on the Bjorkdal Gold Mine, 31 March 2023, section 1.3.1",
+    "source_url": "https://mandalayresources.com/site/assets/files/3537/mnd_bjorkdal_ni_43-101_technical_report_2023.pdf",
+    "source_coordinates": "20 degrees 35 minutes 26 seconds E, 64 degrees 56 minutes 7 seconds N",
+    "accessed_on": "2026-12-06"
+  },
+  "years": {
+    "first": 2015,
+    "last": 2024,
+    "train_endpoint_last": 2021,
+    "validation_endpoint": 2022,
+    "test_endpoint_first": 2023
+  },
+  "imagery": {
+    "bands": ["B2", "B3", "B4", "B5", "B6", "B7", "B8", "B8A", "B11", "B12"],
+    "pixel_size_metres": 10,
+    "expected_label_values": [0, 255]
+  },
+  "patches": {
+    "size": 128,
+    "stride": 64,
+    "max_invalid_fraction": 0.2,
+    "negative_to_positive_ratio": 3.0,
+    "minimum_negative_patches_per_pair": 1,
+    "sampling_seed": 173
+  },
+  "dataset": {
+    "archive_name": "EuroMineNet.zip",
+    "archive_size_bytes": 18378458649,
+    "archive_md5": "dce6d4663148e5c5ffd630c0683d828a",
+    "license": "CC BY 4.0",
+    "record_doi": "10.14278/rodare.4656"
+  }
+}
