@@ -25,12 +25,11 @@ The pipeline now provides:
 - symmetric pretrained initialization for the early-fusion temporal halves;
 - synchronized pair augmentation, masked BCE-Dice loss, and training-only class weighting;
 - validation-loss early stopping and validation-only decision-threshold selection;
-- an explicit loader guard that locks the test partition until final evaluation; and
-- a Colab smoke notebook that keeps patches and checkpoints off the local device.
+- an explicit loader guard that locks the test partition until final evaluation;
+- a Colab smoke notebook that keeps patches and checkpoints off the local device; and
+- a shared dense evaluator that verifies frozen inputs and writes pair-level results and maps.
 
-Full multi-seed training, locked test evaluation, and map reconstruction remain subsequent stages.
-Keeping those stages separate makes the split, target, and model semantics testable before any
-reported experiment is run.
+Formal training, held-out evaluation, and visual error analysis remain pending.
 
 The acquisition and identity procedure is documented in
 [`docs/acquisition-readiness.md`](docs/acquisition-readiness.md). Björkdal is now verified as
@@ -159,6 +158,46 @@ the same model/seed automatically resumes an interrupted job; the test split rem
 The prepared directory contains `normalization.json`, `patch_manifest.csv`, and `.npz` patches
 partitioned by endpoint split and year pair. Paths under `data/`, `artifacts/`, `outputs/`, and
 `checkpoints/` are ignored by Git to prevent accidental commits of imagery and generated binaries.
+
+## Freeze and evaluate the matched comparison
+
+From the repository root, freeze the completed runs before opening any future-endpoint scenes.
+Include both models for each available predeclared seed. The example freezes a seed-173 cohort.
+Run receipts bind the best checkpoint and the training-only normalization by SHA-256. The
+manifest also records the validation-selected thresholds, run receipt hashes, and configurations.
+Keep the manifest and run directories in the same relative layout if you move them.
+
+```bash
+.venv/bin/eurominenet-pilot freeze-evaluation /path/to/prepared /path/to/frozen.json \
+  --runs /path/to/runs/early_fusion-seed-173 /path/to/runs/siamese-seed-173
+```
+
+The evaluator defaults to the seven validation pairs. Use a fresh output directory each time.
+
+```bash
+.venv/bin/eurominenet-pilot evaluate /path/to/Sweden_7 /path/to/prepared \
+  /path/to/frozen.json /path/to/validation-results
+```
+
+After the final checkpoints and thresholds are frozen and held-out access is approved, run
+the same command with a separate output directory and `--split test --allow-test`. The evaluator
+checks the frozen cohort before reading any scene, and the held-out split contains 17 pairs.
+
+- Dense inference covers every original scene pixel with edge-aligned 128 × 128 windows at stride
+  64. Missing imagery within a model input is filled with the corresponding training band mean.
+  Predictions use the arithmetic mean of overlapping sigmoid probabilities. Only pixels valid in
+  both dates enter the scores, once per pair.
+- PR-AUC is scikit-learn average precision, with recall increments weighted by precision. Average
+  precision and absolute percentage area error are undefined for pairs without valid reference
+  expansion. JSON stores these values as `null` and averages omit them. Area uses 100 m² per pixel.
+- The report includes each model, seed, and pair, pair-wise averages across matched seeds, and
+  overall averages across each seed's pair macro. The held-out decision uses the Siamese macro F1
+  minus early fusion macro F1 with a minimum gain of 0.03. Counts remain available per seed/pair.
+- Inference timing is batch forward wall time divided by the number of patch pairs, after a warm-up
+  forward pass and with CUDA synchronization. It excludes reading, transfers, and mosaicking.
+  Peak CUDA allocation includes the model and live inference tensors. CPU runs report null GPU
+  memory. Each error map is a georeferenced, attributed, color-coded GeoTIFF with codes for true
+  negatives, true positives, false positives, false negatives, and invalid pixels.
 
 ## Provenance
 

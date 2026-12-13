@@ -85,6 +85,22 @@ def _label_alignment(image_spec: RasterSpec, label_spec: RasterSpec, year: int) 
     return "explicit_georeferencing_match"
 
 
+def read_annual(
+    site_root: Path, year: int, bands: int = 10
+) -> tuple[NDArray[np.generic], NDArray[np.bool_], NDArray[np.generic], RasterSpec, str]:
+    image_path, label_path = annual_paths(site_root, year)
+    image, valid, image_spec = read_image(image_path)
+    label, label_spec = read_label(label_path)
+    if image_spec.count != bands:
+        raise ValueError(f"{image_path} has {image_spec.count} bands; expected {bands}")
+    if image.shape[1:] != label.shape:
+        raise ValueError(f"image/label dimensions differ for {year}")
+    label_alignment = _label_alignment(image_spec, label_spec, year)
+    if not np.isin(label, (0, 1, 255)).all():
+        raise ValueError(f"unexpected label values for {year}: {np.unique(label)}")
+    return image, valid, label, image_spec, label_alignment
+
+
 def validate_site(
     site_root: Path, years: range = range(2015, 2025), bands: int = 10
 ) -> dict[str, Any]:
@@ -100,25 +116,12 @@ def validate_site(
                 year_missing = True
         if year_missing:
             continue
-        _image, valid, image_spec = read_image(image_path)
-        label, label_spec = read_label(label_path)
-        if image_spec.count != bands:
-            raise ValueError(f"{image_path} has {image_spec.count} bands; expected {bands}")
-        if image_spec.width != label_spec.width or image_spec.height != label_spec.height:
-            raise ValueError(f"image/label dimensions differ for {year}")
-        label_alignment = _label_alignment(image_spec, label_spec, year)
+        _, valid, label, image_spec, label_alignment = read_annual(site_root, year, bands)
         if reference is None:
             reference = image_spec
-        elif (
-            image_spec.width,
-            image_spec.height,
-            image_spec.crs,
-            image_spec.transform,
-        ) != (reference.width, reference.height, reference.crs, reference.transform):
-            raise ValueError(f"annual image is not co-registered with 2015: {image_path}")
+        elif image_spec != reference:
+            raise ValueError(f"annual image is not co-registered with {years[0]}: {image_path}")
         unique_labels = sorted(int(value) for value in np.unique(label))
-        if any(value not in (0, 1, 255) for value in unique_labels):
-            raise ValueError(f"unexpected label values for {year}: {unique_labels}")
         records.append(
             {
                 "year": year,

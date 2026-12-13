@@ -16,6 +16,7 @@ from torch import Tensor, nn
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
 
+from .cache import sha256_file
 from .dataset import PatchDataset
 from .losses import BCEDiceLoss, calculate_training_pos_weight
 from .metrics import select_validation_threshold
@@ -209,6 +210,7 @@ def run_training(
 
     output_root.mkdir(parents=True, exist_ok=True)
     checkpoint_path = output_root / "best-validation-loss.pt"
+    pending_best_path = output_root / ".pending-best.pt"
     latest_path = output_root / "latest-training-state.pt"
     result_path = output_root / "run.json"
     if resume and result_path.is_file():
@@ -222,6 +224,10 @@ def run_training(
             f"training artifacts already exist under {output_root}; use resume=True"
         )
 
+    normalization_path = prepared_root / "normalization.json"
+    normalization_sha256 = (
+        sha256_file(normalization_path) if normalization_path.is_file() else None
+    )
     seed_everything(seed)
     settings = _settings(config)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -266,8 +272,12 @@ def run_training(
     if resume:
         if not latest_path.is_file():
             raise FileNotFoundError(f"resume state does not exist: {latest_path}")
-        latest = torch.load(latest_path, map_location=device, weights_only=False)
+        # The CPU and CUDA RNG APIs both restore state from CPU byte tensors.
+        # Model and optimizer loaders copy their states to the parameter devices.
+        latest = torch.load(latest_path, map_location="cpu", weights_only=False)
         _validate_resume_checkpoint(latest, model_name, seed, config, smoke_batches)
+        if latest.get("normalization_sha256", normalization_sha256) != normalization_sha256:
+            raise ValueError("training normalization differs from the latest checkpoint")
         model.load_state_dict(latest["model_state_dict"])
         optimizer.load_state_dict(latest["optimizer_state_dict"])
         scaler.load_state_dict(latest["scaler_state_dict"])
@@ -278,6 +288,12 @@ def run_training(
         start_epoch = int(latest["next_epoch"])
         previous_elapsed_seconds = float(latest["elapsed_seconds"])
         _restore_rng_state(latest["rng_state"])
+        if pending_best_path.is_file():
+            pending = torch.load(pending_best_path, map_location="cpu", weights_only=True)
+            if pending["epoch"] == best_epoch and pending["validation_loss"] == best_loss:
+                pending_best_path.replace(checkpoint_path)
+            else:
+                pending_best_path.unlink()
 
     maximum_epochs = 1 if smoke_batches is not None else settings.maximum_epochs
     started = time.perf_counter()
@@ -307,7 +323,8 @@ def run_training(
         history.append(
             {"epoch": epoch, "train_loss": train_loss, "validation_loss": validation_loss}
         )
-        if validation_loss < best_loss:
+        improved = validation_loss < best_loss
+        if improved:
             best_loss = validation_loss
             best_epoch = epoch
             epochs_without_improvement = 0
@@ -322,7 +339,7 @@ def run_training(
                     "training_settings": asdict(settings),
                     "smoke_run": smoke_batches is not None,
                 },
-                checkpoint_path,
+                pending_best_path,
             )
         else:
             epochs_without_improvement += 1
@@ -335,6 +352,7 @@ def run_training(
                 "config": config,
                 "smoke_run": smoke_batches is not None,
                 "next_epoch": epoch + 1,
+                "normalization_sha256": normalization_sha256,
                 "model_state_dict": model.state_dict(),
                 "optimizer_state_dict": optimizer.state_dict(),
                 "scaler_state_dict": scaler.state_dict(),
@@ -347,12 +365,16 @@ def run_training(
             },
             latest_path,
         )
+        if improved:
+            pending_best_path.replace(checkpoint_path)
         if epoch_callback is not None:
             epoch_callback(history[-1])
 
     if not checkpoint_path.is_file():
         raise FileNotFoundError(f"best checkpoint does not exist: {checkpoint_path}")
-    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    if (checkpoint["epoch"], checkpoint["validation_loss"]) != (best_epoch, best_loss):
+        raise ValueError("best checkpoint does not match the committed epoch state")
     model.load_state_dict(checkpoint["model_state_dict"])
     validation_loss, probability, target, valid = _validate(
         model,
@@ -383,6 +405,9 @@ def run_training(
         "best_validation_loss": best_loss,
         "reloaded_validation_loss": validation_loss,
         "selected_validation_threshold": best_metrics.to_dict(),
+        "training_config": config,
+        "checkpoint_sha256": sha256_file(checkpoint_path),
+        "normalization_sha256": normalization_sha256,
         "threshold_sweep": [metrics.to_dict() for metrics in threshold_results],
         "history": history,
         "elapsed_seconds": elapsed_seconds,

@@ -1,4 +1,4 @@
-"""Command-line interface for reproducible data preparation."""
+"""Command-line interface for reproducible preparation, training, and evaluation."""
 
 from __future__ import annotations
 
@@ -112,6 +112,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="resume an interrupted run from its latest completed epoch",
     )
+    freeze = subparsers.add_parser(
+        "freeze-evaluation", help="freeze the matched runs and thresholds without reading scenes"
+    )
+    freeze.add_argument("prepared_root", type=Path)
+    freeze.add_argument("manifest", type=Path)
+    freeze.add_argument("--runs", type=Path, nargs="+", required=True)
+    freeze.add_argument(
+        "--training-config", type=Path, default=Path("final-project/configs/training.json")
+    )
+    freeze.add_argument(
+        "--site-config", type=Path, default=Path("final-project/configs/bjorkdal.json")
+    )
+
+    evaluation = subparsers.add_parser("evaluate", help="evaluate frozen models on dense scenes")
+    evaluation.add_argument("site_root", type=Path)
+    evaluation.add_argument("prepared_root", type=Path)
+    evaluation.add_argument("manifest", type=Path)
+    evaluation.add_argument("output_root", type=Path)
+    evaluation.add_argument("--split", choices=("validation", "test"), default="validation")
+    evaluation.add_argument(
+        "--allow-test", action="store_true", help="explicitly unlock held-out scene reads"
+    )
     return parser
 
 
@@ -208,6 +230,28 @@ def main(argv: list[str] | None = None) -> int:
             resume=args.resume,
         )
         print(json.dumps(result, indent=2))
+        return 0
+    if args.command == "freeze-evaluation":
+        from .evaluation import freeze_evaluation
+
+        freeze_evaluation(
+            args.prepared_root, args.runs, args.manifest,
+            _load_config(args.training_config), _load_config(args.site_config),
+        )
+        print(args.manifest)
+        return 0
+    if args.command == "evaluate":
+        if args.split == "test" and not args.allow_test:
+            parser.error("held-out evaluation requires --allow-test and a frozen manifest")
+        if args.split != "test" and args.allow_test:
+            parser.error("--allow-test requires --split test")
+        from .evaluation import evaluate
+
+        evaluate(
+            args.site_root, args.prepared_root, args.manifest, args.output_root,
+            split=args.split, allow_test=args.allow_test,
+        )
+        print(args.output_root / "evaluation.json")
         return 0
     raise AssertionError("unreachable")
 
