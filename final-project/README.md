@@ -5,6 +5,49 @@ single-site, future-endpoint evaluation of visible mining-footprint expansion. T
 EuroMineNet archive is not stored locally or in Git. A verified, site-only Björkdal package is kept
 in Google Drive and staged temporarily into Colab when preprocessing is run.
 
+## Final held-out results
+
+Both models were trained with seeds **173, 317, and 911**. The checkpoints and thresholds selected
+on 2022 validation data were frozen before evaluation on the **17 year pairs ending in 2023 or
+2024**. Siamese reached **0.6493 macro F1**, compared with **0.6135** for early fusion. The
+**+0.0358** gain met the proposal’s **+0.03** criterion for this
+single-site pilot.
+
+| Metric | Early fusion U-Net | Siamese U-Net |
+| --- | ---: | ---: |
+| **Macro F1** | **0.6135** | **0.6493** |
+| Precision | 0.5705 | 0.6235 |
+| Recall | 0.7782 | 0.7559 |
+| IoU | 0.4665 | 0.5039 |
+| Average precision | 0.6612 | 0.6670 |
+| Mean absolute area error (ha) | 80.70 | 46.14 |
+| Mean absolute percentage area error (%) | 379.4 | 304.7 |
+| GPU forward time per 128 × 128 patch pair (ms) | 1.585 | 2.039 |
+| Peak allocated GPU memory (MiB) | 171.4 | 199.3 |
+
+Accuracy and area metrics average year pairs within each seed, then average the three matched
+seeds. The evaluator uses average precision to summarize the precision–recall curve and omits
+undefined percentage area errors for pairs with zero reference expansion. GPU measurements are
+from an NVIDIA Tesla T4.
+
+| Seed | Early fusion macro F1 | Siamese macro F1 | Siamese gain |
+| ---: | ---: | ---: | ---: |
+| 173 | 0.6345 | 0.6685 | +0.0340 |
+| 317 | 0.6045 | 0.6488 | +0.0444 |
+| 911 | 0.6014 | 0.6304 | +0.0290 |
+
+### Satellite imagery and example error maps
+
+![Original 2022 and 2024 Sentinel-2 imagery above the matched early-fusion and Siamese error maps for seed 173](docs/figures/bjorkdal-2022-2024-model-comparison.png)
+
+In this **2022 → 2024** example at **seed 173**, early fusion scored **0.347** F1 and
+Siamese scored **0.303**. The example illustrates how the ranking can vary for a single
+pair and seed. The full set of per-pair scores and maps is saved in Drive under
+`evaluation/final-test/`.
+
+Satellite imagery comes from [EuroMineNet Figure 7(a)](https://presentations.copernicus.org/EGU26/EGU26-13973_supplement.pdf#page=16).
+The imagery and reference labels are credited to [Yu et al. (2026), CC BY 4.0](https://doi.org/10.14278/rodare.4656).
+
 ## Current stage
 
 The pipeline now provides:
@@ -28,8 +71,6 @@ The pipeline now provides:
 - an explicit loader guard that locks the test partition until final evaluation;
 - a Colab smoke notebook that keeps patches and checkpoints off the local device; and
 - a shared dense evaluator that verifies frozen inputs and writes pair-level results and maps.
-
-Formal training, held-out evaluation, and visual error analysis remain pending.
 
 The acquisition and identity procedure is documented in
 [`docs/acquisition-readiness.md`](docs/acquisition-readiness.md). Björkdal is now verified as
@@ -160,6 +201,12 @@ partitioned by endpoint split and year pair. Paths under `data/`, `artifacts/`, 
 `checkpoints/` are ignored by Git to prevent accidental commits of imagery and generated binaries.
 
 ## Freeze and evaluate the matched comparison
+
+Open [`notebooks/model_evaluation.ipynb`](notebooks/model_evaluation.ipynb) in
+[Google Colab](https://colab.research.google.com/github/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/notebooks/model_evaluation.ipynb)
+to freeze the completed runs, evaluate the frozen cohort, or plot saved results. Held-out
+evaluation is off by default. Set `SHOW_RESULTS = True` to view a completed evaluation with
+`RUN_FINAL_EVALUATION = False`.
 
 From the repository root, freeze the completed runs before opening any future-endpoint scenes.
 Include both models for each available predeclared seed. The example freezes a seed-173 cohort.
