@@ -1,21 +1,26 @@
 # CSC173 final project progress report
 
-**Student** Francis Nelson M. Cejas, 2023-1209  
-**Audit date** 13 December 2026 (Asia/Manila)  
-**Project** Siamese U-Net for Detecting Surface-Mine Expansion at the Björkdal Gold Mine from Multitemporal Sentinel-2 Imagery: A Pilot Study  
-**Checkout** `development-branch` at `ab6a8bb`, matching the local `origin/development-branch` tracking ref
+- **Student** Francis Nelson M. Cejas, 2023-1209
+- **Audit date** 14 December 2026 (Asia/Manila)
+- **Project** Siamese U-Net for Detecting Surface-Mine Expansion at the Björkdal Gold Mine from Multitemporal Sentinel-2 Imagery: A Pilot Study
+- **Training source** GitHub `main` at [`8976d99`](https://github.com/fransheeshco/csc173-1s-2026-cejas/commit/8976d99b317fd068baa82e2e171be55462d34688)
 
-The verified Björkdal subset produced **2,060 prepared patches**, and both models passed a one-batch Colab smoke run. The full-training and resume workflow is in the repository. The user later reported a failed Colab preflight, and the available records contain no passing rerun, completed formal training run, or held-out result. [Proposal](proposal.md) · [Preprocessing record](docs/preprocessing-checkpoint.md) · [Smoke record](docs/model-smoke-checkpoint.md) · [Training notebook](notebooks/model_training.ipynb)
+The pilot completed all six formal training runs and the frozen 2023–2024 evaluation. Across
+17 held-out year pairs and three matched seeds, Siamese achieved **0.6493 macro F1** and early
+fusion achieved **0.6135**. The **+0.0358** gain met the proposal’s **+0.03** decision
+criterion for Björkdal. Data-quality documentation and a broader review of what caused the mapped
+errors remain open. [Proposal](proposal.md) · [Results and comparison figure](README.md#final-held-out-results)
 
 ## Progress against the proposal
 
 | Status | Proposal commitments and evidence |
 | --- | --- |
-| **Completed and documented** | Verify and preserve the Björkdal subset. Build addition-only targets for all 45 year pairs. Split by later year, normalize from training imagery only, and generate a checksummed patch cache with coordinates. [Acquisition record](docs/acquisition-readiness.md) · [Preprocessing record](docs/preprocessing-checkpoint.md) |
-| **Implemented and smoke-tested** | Build both ResNet-18 U-Nets and exercise synchronized augmentation, masked BCE–Dice loss, training-only class weighting, basic metrics, and the held-out test guard. [Modeling contract](docs/modeling-and-training.md) · [Smoke record](docs/model-smoke-checkpoint.md) |
-| **Implemented, verification pending** | Run the matched training configurations, recover after a GPU interruption, select final checkpoints by validation loss, and lock thresholds using validation F1. [Training settings](configs/training.json) · [Training code](src/eurominenet_pilot/training.py) · [Resume test](tests/test_training_resume.py) |
-| **Partially met** | The invalid-data rule and raster-grid checks ran. The proposal also calls for obscuration filtering and visual alignment verification. The subset lacks a cloud-quality layer, and cross-year visual alignment and band-order confirmation remain open. [Raster validation](src/eurominenet_pilot/io.py) · [Dataset assumptions](README.md#dataset-assumptions-and-limitations) |
-| **Outstanding** | Implement scene reconstruction and final evaluation. Run the held-out comparison, report resource use, and produce attributed maps and error analysis. [Dataset assumptions](README.md#dataset-assumptions-and-limitations) · [Proposal](proposal.md) |
+| **Completed** | Verified the Björkdal subset, derived addition-only targets for all 45 year pairs, and produced the checksummed 2,060-patch cache. [Acquisition record](docs/acquisition-readiness.md) · [Preprocessing record](docs/preprocessing-checkpoint.md) |
+| **Completed** | Implemented both ResNet-18 U-Nets and passed the Colab GPU preflight, including synthetic checkpoint recovery. [Modeling contract](docs/modeling-and-training.md) · [Resume tests](tests/test_training_resume.py) |
+| **Completed** | Trained both models with seeds 173, 317, and 911. Froze the six best-validation-loss checkpoints and their validation-selected thresholds before final evaluation. [Training notebook](notebooks/model_training.ipynb) · [Evaluation notebook](notebooks/model_evaluation.ipynb) |
+| **Completed** | Ran the shared dense evaluator on 17 held-out year pairs and saved all 102 per-run error maps, metrics, compute measurements, and a presentation figure. [Shared evaluator](src/eurominenet_pilot/evaluation.py) · [Comparison figure](docs/figures/bjorkdal-2022-2024-model-comparison.png) |
+| **Partially documented** | Raster-grid checks and one visual site-identity quicklook are recorded. Exact TIFF band order and representative cross-year alignment overlays have no confirmation in the project records. [Raster validation](src/eurominenet_pilot/io.py) · [Dataset assumptions](README.md#dataset-assumptions-and-limitations) |
+| **Pending analysis** | Extend the qualitative review beyond the published example. The subset has no separate cloud-quality layer, and the label GeoTIFFs lack georeferencing. [Proposal](proposal.md) · [Preprocessing record](docs/preprocessing-checkpoint.md) |
 
 ## Data and methodology
 
@@ -32,7 +37,7 @@ Each publisher-supplied mask `M_y` marks the visible mining footprint in one yea
 | Test | 2023–2024 | 17 | 744 |
 | **Total** | | **45** | **2,060** |
 
-Entire pairs and their overlapping windows stay in one partition. Earlier observations and geography recur across partitions. Normalization uses only valid imagery from 2015–2021, and the BCE positive-class weight uses only valid training pixels. The training code constructs only train and validation loaders. Opening the test loader requires an explicit opt-in for final evaluation. [Split code](src/eurominenet_pilot/splits.py) · [Preparation code](src/eurominenet_pilot/prepare.py) · [Dataset loader](src/eurominenet_pilot/dataset.py) · [Loss code](src/eurominenet_pilot/losses.py)
+Entire pairs and their overlapping windows stay in one partition. Earlier observations and geography recur across partitions. Normalization uses only valid imagery from 2015–2021, and the BCE positive-class weight uses only valid training pixels. The training code constructs only train and validation loaders. The training receipts record `test_split_accessed: false` for all six runs. The final evaluator opens original held-out scenes through a separate, explicit opt-in. [Split code](src/eurominenet_pilot/splits.py) · [Preparation code](src/eurominenet_pilot/prepare.py) · [Dataset loader](src/eurominenet_pilot/dataset.py) · [Loss code](src/eurominenet_pilot/losses.py)
 
 Preprocessing uses **128 × 128 patches at stride 64**, adds edge windows, and records each pair and pixel window in the manifest. It rejects windows above 20% invalid pixels, retains eligible positives, and selects negatives per pair, with a seeded cap of three per positive and an allowance of one when a pair has negatives but no positives. The cache has 1,540 positive and 520 negative patches. The maximum recorded invalid fraction was 0.0 among selected windows. The validity check uses Rasterio masks, NoData handling, and finite values. Clouds, snow, shadows, seasonal changes, and residual misregistration can still affect results. [Preparation code](src/eurominenet_pilot/prepare.py) · [Tiling code](src/eurominenet_pilot/tiling.py) · [Preprocessing record](docs/preprocessing-checkpoint.md)
 
@@ -42,23 +47,97 @@ Preprocessing uses **128 × 128 patches at stride 64**, adds edge windows, and r
 - **Early-fusion U-Net** stacks the earlier ten bands before the later ten bands. Its ResNet-18 stem uses the same 10-band initialization in both halves at half scale. The smoke run recorded 19,187,489 trainable parameters. [Model code](src/eurominenet_pilot/models.py) · [Smoke record](docs/model-smoke-checkpoint.md)
 - **Shared settings** are seeds 173, 317, and 911, AdamW at learning rate `3e-4` and weight decay `1e-4`, batch size 8 with two-step gradient accumulation, CUDA mixed precision, and up to 40 epochs with patience 7 on validation loss. Both models use equally weighted masked BCE and soft Dice. Training applies the same flips and quarter-turn rotations to both images, the target, and the validity mask. The proposal names Albumentations. The current loader implements the specified transforms with NumPy. The best validation-loss checkpoint is reloaded for an F1 threshold sweep from 0.05 to 0.95 in steps of 0.05. Ties favor the threshold closest to 0.50. [Training settings](configs/training.json) · [Dataset loader](src/eurominenet_pilot/dataset.py) · [Training code](src/eurominenet_pilot/training.py) · [Metrics code](src/eurominenet_pilot/metrics.py)
 
-## Verification and Colab blocker
+## Verification and completed training
 
-| Evidence | Outcome |
-| --- | --- |
-| **7 December · Preprocessing** | Colab Python 3.13 prepared the real site at `171dac7`. The record in `024c351` confirms the split counts, normalization years, and SHA-256 match for the 495.9 MB Drive cache. [Preprocessing record](docs/preprocessing-checkpoint.md) |
-| **8 December · Model smoke** | The run at `1d38e94`, recorded in `d9aa4d3`, verified the cache, passed eight PyTorch-specific tests, and completed one training batch and one validation batch per model at seed 173. Both results recorded `test_split_accessed: false`. The smoke losses and thresholds are wiring checks. [Smoke record](docs/model-smoke-checkpoint.md) |
-| **8 December · Full-training workflow** | Commit `ab6a8bb` added the GPU notebook, epoch resume, and a synthetic interruption test. The source chat later recorded a Colab preflight subprocess exiting with status 1. It showed the outer `CalledProcessError` and supplied no underlying pytest failure. [Workflow commit](https://github.com/fransheeshco/csc173-1s-2026-cejas/commit/ab6a8bb) · [Resume test](tests/test_training_resume.py) |
-| **13 December · Local audit** | The existing environment passed 20 tests and skipped five PyTorch-dependent modules, including the resume test, because PyTorch is absent. The local run used fixtures. [Project tests](tests/) |
+The first Colab smoke run completed one training and validation batch per model. A later preflight
+failed with an outer subprocess error, and its underlying traceback was unavailable. The updated
+checkpoint loader restores the CPU RNG state from a CPU tensor and recovers an interruption during
+best-checkpoint promotion. The revised synthetic Colab preflight passed **11 tests on a Tesla T4**
+with PyTorch `2.14.1+cu130`, including CUDA checkpoint save and resume. The local fixture suite
+passed **41 tests**. The six formal training receipts record uninterrupted CUDA training.
+[Smoke record](docs/model-smoke-checkpoint.md) · [Training code](src/eurominenet_pilot/training.py) · [Resume tests](tests/test_training_resume.py)
 
-The notebook’s preflight adds the interruption test to the earlier smoke test suite. The source chat suggested temporarily loading the latest checkpoint with `map_location="cpu"` in Colab. The committed code still loads it onto the selected device, which can move a CPU RNG tensor onto the GPU before restoration. That remains a plausible cause. The failing test and the outcome of the suggested workaround are unconfirmed. [Training notebook](notebooks/model_training.ipynb) · [Resume code](src/eurominenet_pilot/training.py)
+All six execution receipts name source commit `8976d99` and the same prepared-cache SHA-256,
+`5bbe2175b8d4c6ade49418bdb9b2ce545369d67d35c469d140f76c752b5946cb`.
+Each model-and-seed folder in Drive under `EuroMineNet-Bjorkdal/acquisition-v1/runs/` contains the
+best checkpoint, latest epoch state, `run.json`, and `execution-receipt.json`. The training receipts
+match the hashes in `evaluation/frozen.json`. The evaluator recorded the same manifest SHA-256,
+`1dd729419c42eda44f5ee0ab94e3bdae5e891e4807d8d35e51d6c44c5c9734d3`.
+[Prepared-cache record](docs/preprocessing-checkpoint.md) · [Training notebook](notebooks/model_training.ipynb) · [Evaluation notebook](notebooks/model_evaluation.ipynb)
 
-Drive’s `EuroMineNet-Bjorkdal/acquisition-v1/` holds the preserved 39.5 MB raw subset, provenance receipts, and prepared cache. Colab stages and verifies the relevant archive in ephemeral `/content`. Smoke checkpoints stayed there and the notebook retained only a small smoke receipt in Drive. For formal runs, the GPU notebook is designed to save one directory per model and seed in Drive. It replaces `latest-training-state.pt` after each completed epoch, saves `best-validation-loss.pt` separately, and writes `run.json` and `execution-receipt.json` at completion. The stored epoch state includes the optimizer, mixed-precision scaler, RNG state, history, and early-stopping state. [Acquisition record](docs/acquisition-readiness.md) · [Cache and checksum record](docs/preprocessing-checkpoint.md) · [Training notebook](notebooks/model_training.ipynb)
+| Model | Seed | Completed epochs | Best epoch | Validation threshold | Validation F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Early fusion | 173 | 11 | 4 | 0.90 | 0.6911 |
+| Early fusion | 317 | 12 | 5 | 0.90 | 0.7003 |
+| Early fusion | 911 | 13 | 6 | 0.90 | 0.7114 |
+| Siamese | 173 | 12 | 5 | 0.95 | 0.7169 |
+| Siamese | 317 | 10 | 3 | 0.85 | 0.7075 |
+| Siamese | 911 | 10 | 3 | 0.90 | 0.6673 |
 
-## Remaining work in order
+Best epoch is shown using one-based numbering. The receipts use zero-based `best_epoch` values.
+The thresholds and F1 values above come from the 2022 validation split.
 
-1. **Clear the GPU preflight.** Capture the underlying pytest error, verify the cause, and confirm checkpoint save and restore on Colab. Record the successful source revision and prepared-cache checksum. [Training notebook](notebooks/model_training.ipynb) · [Resume test](tests/test_training_resume.py)
-2. **Finish the data checks.** Confirm the band order and record representative cross-year alignment overlays from development data. Carry the missing cloud-quality layer and label georeferencing limitations into the final report. [Dataset assumptions](README.md#dataset-assumptions-and-limitations) · [Proposal](proposal.md)
-3. **Train and freeze the matched runs.** Start with early fusion seed 173. Run both models on the three declared seeds if Colab time permits, using the same training and GPU budget on a T4 or L4. Record the run coverage and hardware. Retain the best checkpoints, validation-selected thresholds, histories, and receipts. Keep hyperparameters and thresholds fixed for the held-out evaluation. [Training notebook](notebooks/model_training.ipynb) · [Training settings](configs/training.json)
-4. **Implement reconstruction and final evaluation.** The cache samples windows using label-derived patch counts in every partition, including test. Use full-scene coverage for site-level metrics, resolve overlapping predictions, and count each valid pixel once. Use the same evaluator for both models. Define the PR-AUC method, percentage-area error for zero reference area, and seed aggregation before opening test data. [Preparation code](src/eurominenet_pilot/prepare.py) · [Metrics code](src/eurominenet_pilot/metrics.py) · [Proposal](proposal.md)
-5. **Report the held-out comparison.** For the 17 test pairs, report precision, recall, F1, IoU, PR-AUC, and absolute and percentage area error using the proposal’s 10 m conversion. Report macro averages, inference time per 128 × 128 pair, and peak GPU memory. The proposal supports the Siamese design if its expansion F1 exceeds early fusion’s by **at least 0.03**. Carry EuroMineNet’s CC BY 4.0 attribution into derived subsets and true-positive, false-positive, and false-negative maps, and inspect errors around pit boundaries, tailings, vegetation, water, roads, shadows, and possible rehabilitation. [Proposal](proposal.md)
+## Final held-out evaluation
+
+Both models ran on the same original scenes on an **NVIDIA Tesla T4** with mixed precision, batch
+size 8, and 128 × 128 windows at stride 64. The evaluator averages sigmoid probabilities in
+overlapping windows, applies the frozen threshold for each run, and counts each jointly valid
+pixel once. Area uses the proposal’s 100 m² per pixel. Average precision and percentage area error
+are reported only where the reference contains valid expansion. Metrics average pairs within each
+seed, then average the three seeds. Timing measures the warmed-up GPU forward pass per patch
+pair, and memory is the maximum allocation recorded across the evaluated pairs and seeds.
+[Evaluation method](README.md#freeze-and-evaluate-the-matched-comparison) · [Reconstruction code](src/eurominenet_pilot/reconstruction.py)
+
+| Metric | Early fusion U-Net | Siamese U-Net |
+| --- | ---: | ---: |
+| **Macro F1** | **0.6135** | **0.6493** |
+| Precision | 0.5705 | 0.6235 |
+| Recall | 0.7782 | 0.7559 |
+| IoU | 0.4665 | 0.5039 |
+| Average precision (PR-AUC summary) | 0.6612 | 0.6670 |
+| Mean absolute area error (ha) | 80.70 | 46.14 |
+| Mean absolute percentage area error (%) | 379.4 | 304.7 |
+| GPU forward time per 128 × 128 patch pair (ms) | 1.585 | 2.039 |
+| Peak allocated GPU memory (MiB) | 171.4 | 199.3 |
+
+| Seed | Early fusion macro F1 | Siamese macro F1 | Siamese gain |
+| ---: | ---: | ---: | ---: |
+| 173 | 0.6345 | 0.6685 | +0.0340 |
+| 317 | 0.6045 | 0.6488 | +0.0444 |
+| 911 | 0.6014 | 0.6304 | +0.0290 |
+
+Siamese had higher precision and IoU and lower absolute area error overall. Its recall was lower,
+and its forward pass used more time and peak GPU memory. Small reference expansion areas can
+produce large percentage area errors. The endpoint breakdown shows where the net F1 gain came
+from.
+
+| Later year | Year pairs | Early fusion F1 | Siamese F1 |
+| ---: | ---: | ---: | ---: |
+| 2023 | 8 | 0.7466 | 0.7300 |
+| 2024 | 9 | 0.4951 | 0.5775 |
+
+The published **2022 → 2024, seed 173** figure shows the original Sentinel-2 panels above the
+matching maps. Early fusion scored **0.347** F1 and Siamese scored **0.303** for that run and pair.
+Early fusion correctly detected 2,755 expansion pixels and flagged
+10,029 false alarms. Siamese correctly detected 2,617
+and flagged 11,549 false alarms. These counts explain the ranking in
+the illustrated pair. The final criterion uses the full matched comparison.
+[Comparison figure](docs/figures/bjorkdal-2022-2024-model-comparison.png) · [Satellite imagery source](https://presentations.copernicus.org/EGU26/EGU26-13973_supplement.pdf#page=16)
+
+The full `evaluation.json` and the six folders of color-coded GeoTIFFs are saved in Drive under
+`EuroMineNet-Bjorkdal/acquisition-v1/evaluation/final-test/`. The [evaluation notebook](notebooks/model_evaluation.ipynb)
+can display those results with the held-out evaluation switch off.
+
+## Remaining work and study limitations
+
+1. **Finish data-quality documentation.** Confirm the exact ordering of the 10 TIFF channels
+   from authoritative metadata and record cross-year alignment overlays for representative
+   development pairs. Record any discrepancy and its implications for interpreting the frozen
+   results. [Dataset assumptions](README.md#dataset-assumptions-and-limitations)
+2. **Extend the qualitative error analysis.** Inspect additional held-out maps for false alarms
+   and missed expansion around mine boundaries, tailings, vegetation, water, roads, and shadows.
+   The published figure documents one matched example. [Proposal](proposal.md) · [Comparison figure](docs/figures/bjorkdal-2022-2024-model-comparison.png)
+3. **Carry the limitations into the final write-up.** There is no independent cloud-quality layer
+   in the retained data. The label TIFFs rely on paired pixel dimensions because they lack their own
+   CRS and geotransform. The results measure future-year performance at Björkdal against the
+   benchmark labels. [Preprocessing record](docs/preprocessing-checkpoint.md) · [Proposal](proposal.md)
