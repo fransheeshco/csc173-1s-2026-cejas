@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A CSC173 computer vision project comparing early-fusion and Siamese U-Nets for detecting surface-mine expansion from satellite imagery.">
+  <title>Mapping surface-mine expansion | EuroMineNet CSC173</title>
+  <link rel="canonical" href="https://fransheeshco.github.io/csc173-1s-2026-cejas/final-project/">
+  <link rel="stylesheet" href="site-assets/report.css">
+</head>
+<body>
+  <a class="skip" href="#abstract">Skip to abstract</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <span>CSC173 Intelligent Systems Final Project</span>
+      <a href="https://github.com/fransheeshco/csc173-1s-2026-cejas/tree/main/final-project">Project repository <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap hero-layout">
+        <div>
+          <h1>Mapping surface-mine expansion</h1>
+          <p class="subtitle">A Björkdal pilot and a held-out mine benchmark using early-fusion and Siamese U-Nets.</p>
+          <p class="byline"><strong>Francis Nelson M. Cejas</strong><br>Mindanao State University – Iligan Institute of Technology<br>First semester, 2026</p>
+          <div class="jump-links">
+            <a class="button" href="#experiments--results">View results</a>
+            <a href="#demo">See the model comparison</a>
+          </div>
+        </div>
+        <figure class="hero-figure">
+          <div class="scenes">
+            <div><img src="site-assets/bjorkdal-2022.webp" width="878" height="340" alt="Björkdal mine in 2022 with pale exposed ground surrounded by dark forest"><span>2022</span></div>
+            <div><img src="site-assets/bjorkdal-2024.webp" width="878" height="340" alt="The same mine in 2024 with a larger light-colored area toward the east"><span>2024</span></div>
+          </div>
+          <figcaption>Björkdal Gold Mine, Sweden. Sentinel-2 imagery from <a href="https://doi.org/10.14278/rodare.4656">EuroMineNet</a>, Yu et al. (2026), CC BY 4.0.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="wrap report">
+      <nav aria-label="Table of contents" class="contents">
+        <p>On this page</p>
+        <ul>
+          <li><a href="#abstract">Abstract</a></li>
+          <li><a href="#introduction">Introduction</a></li>
+          <li><a href="#related-work">Related work</a></li>
+          <li><a href="#methodology">Methodology</a></li>
+          <li><a href="#experiments--results">Experiments &amp; results</a></li>
+          <li><a href="#discussion">Discussion</a></li>
+          <li><a href="#ethical-considerations">Ethical considerations</a></li>
+          <li><a href="#conclusion">Conclusion</a></li>
+          <li><a href="#installation">Installation</a></li>
+          <li><a href="#references">References</a></li>
+        </ul>
+      </nav>
+      <article>
+        <section id="abstract">
+          <h2>Abstract</h2>
+          <p>Annual satellite imagery can reveal where a mine’s visible footprint has grown, but exposed soil, water, and seasonal changes complicate pixel-level detection. This project compares two ResNet-18 U-Nets for segmenting newly visible mining areas from aligned observations. The early-fusion model stacks both dates before encoding. The Siamese model encodes each date with shared weights and combines features at each scale. In the Björkdal Gold Mine pilot, both models used ten Sentinel-2 bands from EuroMineNet. Across 17 year pairs ending in 2023 or 2024 and three matched seeds, the Siamese model reached 0.6493 macro F1 versus 0.6135 for early fusion, exceeding the prespecified 0.03 gain. A follow-up benchmark trained and tested on different mines and compared optical, texture, and radar inputs. Across five held-out mines and three seeds, Siamese with optical and Sentinel-1 VH radar achieved the highest mean expansion F1 at 17.72%. The two experiments show stronger performance within the original site than across unseen mines under these evaluation protocols. The project provides a reproducible temporal split, matched architecture comparisons, and a visual review of predicted expansion.</p>
+        </section>
+        <section id="introduction">
+          <h2>Introduction</h2>
+          <h3>Problem statement</h3>
+          <p>Monitoring visible mine activity involves distinguishing new mining footprint from other surface changes. This project uses an annotated Swedish mine to test a method intended to inform future research on surface-mine monitoring in the Philippines.</p>
+          <h3>Objectives</h3>
+          <ul>
+            <li>Generate expansion masks from earlier and later annual footprint labels.</li>
+            <li>Compare early fusion and Siamese feature fusion under matched training conditions.</li>
+            <li>Test future-year performance at Björkdal and measure performance on unseen mines with different spectral inputs.</li>
+          </ul>
+          <p class="links"><a href="https://github.com/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/proposal.md">Project proposal</a> <a href="https://github.com/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/progressreport.md">Progress report</a></p>
+        </section>
+        <section id="related-work">
+          <h2>Related work</h2>
+          <p>EuroMineNet supplies annual Sentinel-2 imagery and mining-footprint labels for European mines. U-Net combines features at different resolutions for dense segmentation. Fully convolutional Siamese networks build on this idea by extracting features from each observation before fusion. This project tests when to fuse the observations for mining-footprint additions and evaluates whether radar and texture help on unseen sites. <a href="#ref-eurominenet">[1]</a> <a href="#ref-unet">[2]</a> <a href="#ref-siamese">[3]</a></p>
+        </section>
+        <section id="methodology">
+          <h2>Methodology</h2>
+          <h3>Dataset and splits</h3>
+          <p>EuroMineNet provides ten Sentinel-2 bands at 10 m resolution. An expansion pixel falls outside the earlier footprint and inside the later footprint. At Björkdal, the 45 date pairs were split by later year into 21 training pairs (2016–2021), 7 validation pairs (2022), and 17 test pairs (2023–2024). The follow-up used 21 training, 4 validation, and 5 test mines, with seven consecutive pairs per mine from 2017 to 2024.</p>
+          <p>The pipeline normalizes with training statistics and tiles aligned imagery into 128 × 128 patches with stride 64. Training applies the same random flips and rotations to both observations and the label. The follow-up adds Sentinel-1 VH annual composites and tests a texture channel calculated from the Sentinel-2 B11 band.</p>
+          <h3>Architecture</h3>
+          <dl class="architecture">
+            <div><dt>Early-fusion U-Net</dt><dd>Stack both dates → ResNet-18 encoder → U-Net decoder → expansion mask</dd></div>
+            <div><dt>Siamese U-Net</dt><dd>Encode each date with shared ResNet-18 weights → concatenate features at each scale → U-Net decoder → expansion mask</dd></div>
+          </dl>
+          <h3>Training configuration</h3>
+          <table>
+            <thead><tr><th scope="col">Parameter</th><th scope="col">Value</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Optimizer and learning rate</th><td>AdamW, 0.0003</td></tr>
+              <tr><th scope="row">Batch size and accumulation</th><td>8 patches, 2 steps</td></tr>
+              <tr><th scope="row">Epoch cap and patience</th><td>40 epochs, 7 epochs</td></tr>
+              <tr><th scope="row">Loss</th><td>Equal-weight binary cross-entropy and soft Dice</td></tr>
+              <tr><th scope="row">Matched seeds</th><td>173, 317, 911</td></tr>
+            </tbody>
+          </table>
+          <p>Validation selects the checkpoint and expansion threshold. Both are frozen before dense test evaluation. The <a href="https://github.com/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/notebooks/model_training.ipynb">training notebook</a> and <a href="https://github.com/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/src/eurominenet_pilot/training.py">training code</a> contain the implemented procedure.</p>
+          <h3>Example training run</h3>
+          <pre><code>.venv/bin/eurominenet-pilot train /path/to/prepared /path/to/runs \
+  --model siamese --seed 173</code></pre>
+        </section>
+        <section id="experiments--results">
+          <h2>Experiments &amp; results</h2>
+          <h3>Björkdal pilot</h3>
+          <p>The Siamese model improved macro F1 by <strong>0.0358</strong> over early fusion across the 17 held-out pairs and three matched seeds. The gain exceeded the prespecified 0.03 criterion.</p>
+          <table>
+            <caption>Held-out Björkdal pairs ending in 2023 or 2024</caption>
+            <thead><tr><th scope="col">Metric</th><th scope="col">Early fusion</th><th scope="col">Siamese</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Macro F1</th><td>0.6135</td><td><strong>0.6493</strong></td></tr>
+              <tr><th scope="row">Precision</th><td>0.5705</td><td>0.6235</td></tr>
+              <tr><th scope="row">Recall</th><td>0.7782</td><td>0.7559</td></tr>
+              <tr><th scope="row">IoU</th><td>0.4665</td><td>0.5039</td></tr>
+              <tr><th scope="row">Average precision</th><td>0.6612</td><td>0.6670</td></tr>
+              <tr><th scope="row">Mean absolute area error</th><td>80.70 ha</td><td>46.14 ha</td></tr>
+              <tr><th scope="row">GPU forward time per patch pair</th><td>1.585 ms</td><td>2.039 ms</td></tr>
+            </tbody>
+          </table>
+          <figure class="result-figure">
+            <a href="docs/figures/bjorkdal-2022-2024-model-comparison.png"><img src="docs/figures/bjorkdal-2022-2024-model-comparison.png" width="1920" height="1080" loading="lazy" alt="Björkdal satellite imagery above two error maps. The legend identifies correctly detected expansion, false alarms, and missed expansion."></a>
+            <figcaption>For this individual 2022–2024 pair at seed 173, early fusion achieved 0.347 F1 and Siamese achieved 0.303. Imagery and labels from <a href="https://doi.org/10.14278/rodare.4656">EuroMineNet</a>, Yu et al. (2026), CC BY 4.0.</figcaption>
+          </figure>
+          <h3>Whole-mine benchmark</h3>
+          <p>Both architectures scored the same 35 pairs across five unseen mines. The table averages defined mine-by-seed scores. The best configuration, Siamese with optical and radar, reached <strong>17.72%</strong> expansion F1 and had a <strong>0.21%</strong> false-alarm rate on stable ground.</p>
+          <div class="table-scroll" role="region" aria-label="Whole-mine benchmark table" tabindex="0">
+            <table class="benchmark">
+              <caption>Held-out whole-mine results across three seeds</caption>
+              <thead><tr><th scope="col">Inputs</th><th scope="col">Early fusion F1</th><th scope="col">Siamese F1</th><th scope="col">Early fusion false alarms</th><th scope="col">Siamese false alarms</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Optical</th><td>11.98%</td><td>13.75%</td><td>0.26%</td><td>0.34%</td></tr>
+                <tr><th scope="row">Optical + texture</th><td>12.30%</td><td>15.28%</td><td>0.40%</td><td>0.22%</td></tr>
+                <tr class="best"><th scope="row">Optical + radar</th><td>13.99%</td><td><strong>17.72%</strong></td><td>0.34%</td><td><strong>0.21%</strong></td></tr>
+                <tr><th scope="row">Optical + texture + radar</th><td>13.35%</td><td>14.39%</td><td>0.34%</td><td>0.36%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="demo">Model comparison demo</h3>
+          <figure class="result-figure">
+            <a href="site-assets/optical-radar-demo.webp"><img src="site-assets/optical-radar-demo.webp" width="1440" height="836" loading="lazy" alt="Local model comparison app showing optical-plus-radar predictions. Siamese flagged 331 pixels and early fusion flagged 51."></a>
+            <figcaption>Recorded output from the local inference app for Bulgaria_3, 2022–2023, using optical and radar at seed 173. Amber marks model predictions. The pixel counts show how much each model flagged for this pair. Satellite imagery from <a href="https://doi.org/10.14278/rodare.4656">EuroMineNet</a>, Yu et al. (2026), CC BY 4.0.</figcaption>
+          </figure>
+        </section>
+        <section id="discussion">
+          <h2>Discussion</h2>
+          <p>At Björkdal, Siamese improved precision, IoU, and area error. Early fusion retained slightly higher recall and faster GPU inference. On unseen mines, adding radar to optical raised Siamese F1 by 3.97 percentage points. Adding texture on top of optical and radar reduced F1 for both architectures.</p>
+          <p>The held-out mine benchmark achieved modest expansion F1 even for the strongest configuration. The pilot and benchmark use different splits and aggregation, so each result should be read against its own test protocol.</p>
+        </section>
+        <section id="ethical-considerations">
+          <h2>Ethical considerations</h2>
+          <p>The labels represent visible mining footprint, and the project uses imagery released under CC BY 4.0. The European study sites leave performance in Philippine mining landscapes untested. Human review and independent evidence are needed before using a predicted change to make decisions about operations, compliance, or environmental impact.</p>
+        </section>
+        <section id="conclusion">
+          <h2>Conclusion</h2>
+          <p>Shared temporal encoding exceeded the Björkdal pilot target, and optical plus radar gave the strongest result across the five held-out mines. Future experiments can test locally annotated sites and quantify how land cover, clouds, and seasonal conditions affect precision and recall.</p>
+        </section>
+        <section id="installation">
+          <h2>Installation</h2>
+          <p>Use Python 3.10 or later. From a terminal, clone the repository and install its training dependencies.</p>
+          <pre><code>git clone https://github.com/fransheeshco/csc173-1s-2026-cejas.git
+cd csc173-1s-2026-cejas
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[training]'</code></pre>
+          <p>The <a href="https://github.com/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/README.md">reproduction guide</a> covers how to obtain the EuroMineNet data, prepare the Björkdal cache, train checkpoints, and reproduce the pilot evaluation.</p>
+          <p class="links"><a href="https://colab.research.google.com/github/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/notebooks/model_training.ipynb">Training in Colab</a> <a href="https://colab.research.google.com/github/fransheeshco/csc173-1s-2026-cejas/blob/main/final-project/notebooks/model_evaluation.ipynb">Evaluation in Colab</a></p>
+        </section>
+        <section id="references">
+          <h2>References</h2>
+          <ol class="references">
+            <li id="ref-eurominenet">Yu et al. (2026). EuroMineNet: A multitemporal Sentinel-2 benchmark for spatiotemporal mining footprint analysis in the European Union. <a href="https://doi.org/10.1016/j.isprsjprs.2026.04.046">Paper</a> · <a href="https://doi.org/10.14278/rodare.4656">Dataset</a></li>
+            <li id="ref-unet">Ronneberger, Fischer &amp; Brox (2015). <a href="https://arxiv.org/abs/1505.04597">U-Net: Convolutional Networks for Biomedical Image Segmentation</a>.</li>
+            <li id="ref-siamese">Daudt, Le Saux &amp; Boulch (2018). <a href="https://arxiv.org/abs/1810.08462">Fully Convolutional Siamese Networks for Change Detection</a>.</li>
+            <li><a href="https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc">Microsoft Planetary Computer Sentinel-1 Radiometrically Terrain Corrected collection</a>.</li>
+          </ol>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer><div class="wrap">EuroMineNet · CSC173 <a href="https://github.com/jjmmontemayor/csc173-1s-2026/tree/main/final-project">Course project template</a></div></footer>
+</body>
+</html>

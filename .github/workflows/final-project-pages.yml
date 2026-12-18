@@ -1,0 +1,60 @@
+name: Publish CSC173 final project
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/final-project-pages.yml
+      - final-project/index.html
+      - final-project/site-assets/**
+      - final-project/docs/figures/bjorkdal-2022-2024-model-comparison.png
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}final-project/
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Assemble the project report
+        run: |
+          mkdir -p _site/final-project/docs/figures
+          cp final-project/index.html _site/final-project/
+          cp -R final-project/site-assets _site/final-project/
+          cp final-project/docs/figures/bjorkdal-2022-2024-model-comparison.png _site/final-project/docs/figures/
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="refresh" content="0; url=final-project/">
+            <title>CSC173 final project</title>
+          </head>
+          <body><a href="final-project/">Open the CSC173 final project</a></body>
+          </html>
+          HTML
+      - name: Upload the report
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
+        id: deployment
