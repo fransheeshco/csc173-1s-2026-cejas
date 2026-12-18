@@ -1,0 +1,10 @@
+metric,early_fusion_unet,siamese_unet
+Macro F1,0.6135,0.6493
+Precision,0.5705,0.6235
+Recall,0.7782,0.7559
+IoU,0.4665,0.5039
+Average precision,0.6612,0.6670
+Mean absolute area error (ha),80.70,46.14
+Mean absolute percentage area error (),379.4,304.7
+GPU forward time per 128 × 128 patch pair (ms),1.585,2.039
+Peak allocated GPU memory (MiB),171.4,199.3

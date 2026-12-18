@@ -51,9 +51,10 @@ def _select_windows(
 
 
 def prepare_patches(site_root: Path, output_root: Path, config: dict[str, Any]) -> dict[str, Any]:
-    validate_site(site_root)
+    bands = len(config["imagery"]["bands"]) if "imagery" in config else 10
+    validate_site(site_root, bands=bands)
     patch_config = config["patches"]
-    stats = calculate_training_stats(site_root)
+    stats = calculate_training_stats(site_root, bands)
     if np.any(stats.std == 0):
         raise ValueError("at least one training band has zero variance")
 
@@ -87,7 +88,9 @@ def prepare_patches(site_root: Path, output_root: Path, config: dict[str, Any]) 
             cs = slice(window.col, window.col + window.width)
             invalid_fraction = float(1.0 - valid[rs, cs].mean())
             if invalid_fraction <= patch_config["max_invalid_fraction"]:
-                candidates.append((window, int(target[rs, cs].sum()), invalid_fraction))
+                candidates.append(
+                    (window, int((target[rs, cs] & valid[rs, cs]).sum()), invalid_fraction)
+                )
         selected = _select_windows(
             candidates,
             pair,
@@ -108,6 +111,8 @@ def prepare_patches(site_root: Path, output_root: Path, config: dict[str, Any]) 
             normalized_b = (image_b[:, rs, cs] - stats.mean[:, None, None]) / stats.std[
                 :, None, None
             ]
+            normalized_a[:, ~valid_a[rs, cs]] = 0
+            normalized_b[:, ~valid_b[rs, cs]] = 0
             np.savez_compressed(
                 path,
                 image_a=normalized_a.astype(np.float32),

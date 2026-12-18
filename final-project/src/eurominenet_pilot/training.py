@@ -217,6 +217,11 @@ def run_training(
         completed = json.loads(result_path.read_text(encoding="utf-8"))
         if completed.get("model") != model_name or completed.get("seed") != seed:
             raise ValueError("completed run does not match the requested experiment")
+        if (
+            completed.get("training_config") != config
+            or completed.get("smoke_run") != (smoke_batches is not None)
+        ):
+            raise ValueError("completed run settings differ from the requested experiment")
         completed["already_complete"] = True
         return completed
     if not resume and any(path.exists() for path in (checkpoint_path, latest_path, result_path)):
@@ -232,10 +237,11 @@ def run_training(
     settings = _settings(config)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     amp_enabled = settings.mixed_precision and device.type == "cuda"
+    band_indices = config.get("input_band_indices")
     train_dataset = PatchDataset(
-        prepared_root, "train", augment=True, augmentation_seed=seed
+        prepared_root, "train", augment=True, augmentation_seed=seed, band_indices=band_indices
     )
-    validation_dataset = PatchDataset(prepared_root, "validation")
+    validation_dataset = PatchDataset(prepared_root, "validation", band_indices=band_indices)
     pos_weight = calculate_training_pos_weight(train_dataset)
     train_loader = DataLoader(
         train_dataset,
@@ -252,7 +258,12 @@ def run_training(
         pin_memory=device.type == "cuda",
     )
 
-    model = build_model(model_name, pretrained=bool(config["pretrained_encoder"])).to(device)
+    bands = len(config["input_bands"]) if "input_bands" in config else 10
+    if train_dataset[0]["image_a"].shape[0] != bands:
+        raise ValueError("prepared patch channels differ from the training configuration")
+    model = build_model(model_name, pretrained=bool(config["pretrained_encoder"]), bands=bands).to(
+        device
+    )
     criterion = BCEDiceLoss(
         pos_weight,
         bce_weight=float(config["loss"]["bce_weight"]),
@@ -331,6 +342,7 @@ def run_training(
             _atomic_torch_save(
                 {
                     "model_name": model_name,
+                    "input_channels_per_date": bands,
                     "seed": seed,
                     "epoch": epoch,
                     "model_state_dict": model.state_dict(),

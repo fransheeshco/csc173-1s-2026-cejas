@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f4">
+    <title>Mine expansion comparison · EuroMineNet</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="shell identity">
+        <span class="site-mark" aria-hidden="true"></span>
+        <span id="project-name">EuroMineNet</span>
+      </div>
+    </header>
+
+    <main class="shell">
+      <h1>Mine expansion comparison</h1>
+      <p class="intro">Compare how two models identify newly expanded mine areas between satellite images.</p>
+
+      <section aria-labelledby="images-heading">
+        <div class="section-heading comparison-heading">
+          <div>
+            <h2 id="images-heading">Input images</h2>
+            <p id="image-requirements">Choose aligned Sentinel-2 GeoTIFFs from two dates.</p>
+          </div>
+          <button id="example-button" class="choose-button" type="button" hidden>Load Björkdal example</button>
+        </div>
+        <div class="pair-grid" id="input-pair"></div>
+        <p class="pair-status" id="pair-status" role="status">Add an earlier and a later GeoTIFF.</p>
+        <p class="pair-status" id="example-source" hidden><span id="example-years"></span> imagery from <a href="https://doi.org/10.14278/rodare.4656">EuroMineNet</a>, CC BY 4.0.<span id="radar-source" hidden> Radar derived from Sentinel-1 VH data.</span></p>
+        <details class="input-format">
+          <summary>Required band order</summary>
+          <p>B2, B3, B4, B5, B6, B7, B8, B8A, B11, B12. Both files must use the same grid and the same value scaling as EuroMineNet.</p>
+          <p id="bench-format" hidden>For radar, include aligned Sentinel-1 VH in dB as band 11 in both files. The app computes texture from B11 for texture models.</p>
+        </details>
+        <noscript><p>Enable JavaScript to select and preview images.</p></noscript>
+      </section>
+
+      <section class="comparison" aria-labelledby="comparison-heading">
+        <div class="section-heading comparison-heading">
+          <div>
+            <h2 id="comparison-heading">Model comparison</h2>
+            <p id="model-status" role="status">Connecting to the local models…</p>
+          </div>
+          <button class="compare-button" type="button" aria-describedby="model-status" disabled>Compare models</button>
+        </div>
+        <div class="model-options" id="model-options" hidden>
+          <label>Model inputs <select id="variant"></select></label>
+          <label>Training seed <select id="seed"></select></label>
+        </div>
+        <div class="pair-grid">
+          <article class="panel model-panel" aria-labelledby="siamese-heading">
+            <h3 id="siamese-heading">Siamese U-Net</h3>
+            <p>Encodes each image separately with shared weights.</p>
+            <div class="model-output" data-model="siamese">No prediction yet</div>
+          </article>
+          <article class="panel model-panel" aria-labelledby="early-fusion-heading">
+            <h3 id="early-fusion-heading">Early-fusion U-Net</h3>
+            <p>Combines both images before encoding.</p>
+            <div class="model-output" data-model="early_fusion">No prediction yet</div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <template id="image-panel">
+      <article class="panel image-panel">
+        <h3></h3>
+        <div class="drop-zone">
+          <div class="drop-hint" aria-hidden="true">
+            <span class="upload-icon"></span>
+            <span>Drop an image here</span>
+          </div>
+          <img class="preview" hidden>
+        </div>
+        <div class="image-controls">
+          <input type="file" accept="image/tiff,.tif,.tiff" hidden>
+          <button class="choose-button" type="button">Choose image</button>
+          <span class="file-name"></span>
+          <button class="remove-button" type="button" hidden>Remove</button>
+        </div>
+        <p class="image-error" role="alert" hidden></p>
+      </article>
+    </template>
+  </body>
+</html>

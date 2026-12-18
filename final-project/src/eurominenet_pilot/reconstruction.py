@@ -25,6 +25,7 @@ class Scene:
     target: NDArray[np.uint8]
     valid: NDArray[np.bool_]
     raster: RasterSpec
+    stable: NDArray[np.bool_] | None = None
 
 
 @dataclass(frozen=True)
@@ -63,16 +64,24 @@ def load_scene(
     if spec_a != spec_b:
         raise ValueError(f"annual images are not co-registered for {pair.year_a}–{pair.year_b}")
 
-    # Fill unavailable observations with their band mean before convolution.
-    normalized_a = np.where(valid_a, (earlier - mean) / std, 0).astype(np.float32)
-    normalized_b = np.where(valid_b, (later - mean) / std, 0).astype(np.float32)
     return Scene(
-        normalized_a,
-        normalized_b,
+        normalize_image(earlier, valid_a, mean, std),
+        normalize_image(later, valid_b, mean, std),
         expansion_mask(label_a, label_b),
         valid_a & valid_b,
         spec_a,
+        stable=(label_a != 0) == (label_b != 0),
     )
+
+
+def normalize_image(
+    image: NDArray[np.generic],
+    valid: NDArray[np.bool_],
+    mean: NDArray[np.float64],
+    std: NDArray[np.float64],
+) -> NDArray[np.float32]:
+    # Unavailable observations take their band mean before convolution.
+    return np.where(valid, (image - mean) / std, 0).astype(np.float32)
 
 
 @torch.inference_mode()

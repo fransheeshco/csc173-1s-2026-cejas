@@ -1,0 +1,4 @@
+seed,early_fusion_macro_f1,siamese_macro_f1,siamese_gain
+173,0.6345,0.6685,+0.0340
+317,0.6045,0.6488,+0.0444
+911,0.6014,0.6304,+0.0290

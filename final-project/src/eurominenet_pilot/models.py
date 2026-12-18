@@ -45,11 +45,15 @@ class ResNet18Encoder(nn.Module):
 
     def __init__(self, input_channels: int, *, pretrained: bool = True) -> None:
         super().__init__()
+        if input_channels not in (10, 11, 12, 20, 22, 24):
+            raise ValueError("ResNet18Encoder expects 10–12 or 20–24 even fusion channels")
+        fusion = input_channels >= 20
+        base_channels = 20 if fusion else 10
         weights = ResNet18_Weights.DEFAULT if pretrained else None
         backbone = resnet18(weights=weights)
         rgb_weight = backbone.conv1.weight.detach().clone()
         backbone.conv1 = nn.Conv2d(
-            input_channels,
+            base_channels,
             64,
             kernel_size=7,
             stride=2,
@@ -57,12 +61,20 @@ class ResNet18Encoder(nn.Module):
             bias=False,
         )
         with torch.no_grad():
-            if input_channels == 10:
-                backbone.conv1.weight.copy_(sentinel2_input_weight(rgb_weight))
-            elif input_channels == 20:
+            if fusion:
                 backbone.conv1.weight.copy_(early_fusion_input_weight(rgb_weight))
             else:
-                raise ValueError("ResNet18Encoder supports only 10 or 20 input channels")
+                backbone.conv1.weight.copy_(sentinel2_input_weight(rgb_weight))
+            if input_channels != base_channels:
+                # Match the optical baseline at initialization and keep downstream RNG identical.
+                with torch.random.fork_rng(devices=[]):
+                    expanded = nn.Conv2d(input_channels, 64, 7, stride=2, padding=3, bias=False)
+                expanded.weight.zero_()
+                expanded.weight[:, :10].copy_(backbone.conv1.weight[:, :10])
+                if fusion:
+                    later = input_channels // 2
+                    expanded.weight[:, later:later + 10].copy_(backbone.conv1.weight[:, 10:])
+                backbone.conv1 = expanded
 
         self.conv1 = backbone.conv1
         self.bn1 = backbone.bn1
@@ -141,9 +153,11 @@ class UNetDecoder(nn.Module):
 class SiameseUNet(nn.Module):
     """Shared-weight bitemporal encoder with ordered multiscale concatenation."""
 
-    def __init__(self, *, pretrained: bool = True) -> None:
+    def __init__(self, *, pretrained: bool = True, bands: int = 10) -> None:
         super().__init__()
-        self.encoder = ResNet18Encoder(10, pretrained=pretrained)
+        if bands not in (10, 11, 12):
+            raise ValueError("Siamese U-Net expects 10–12 channels per date")
+        self.encoder = ResNet18Encoder(bands, pretrained=pretrained)
         self.decoder = UNetDecoder(tuple(channel * 2 for channel in self.encoder.channels))
 
     def forward(self, earlier: Tensor, later: Tensor) -> Tensor:
@@ -153,9 +167,7 @@ class SiameseUNet(nn.Module):
         later_features = self.encoder(later)
         ordered_features = tuple(
             torch.cat((earlier_feature, later_feature), dim=1)
-            for earlier_feature, later_feature in zip(
-                earlier_features, later_features, strict=True
-            )
+            for earlier_feature, later_feature in zip(earlier_features, later_features, strict=True)
         )
         return self.decoder(ordered_features, earlier.shape[-2:])
 
@@ -163,9 +175,11 @@ class SiameseUNet(nn.Module):
 class EarlyFusionUNet(nn.Module):
     """Matched U-Net baseline using ordered [earlier, later] input stacking."""
 
-    def __init__(self, *, pretrained: bool = True) -> None:
+    def __init__(self, *, pretrained: bool = True, bands: int = 10) -> None:
         super().__init__()
-        self.encoder = ResNet18Encoder(20, pretrained=pretrained)
+        if bands not in (10, 11, 12):
+            raise ValueError("Early-fusion U-Net expects 10–12 channels per date")
+        self.encoder = ResNet18Encoder(2 * bands, pretrained=pretrained)
         self.decoder = UNetDecoder(self.encoder.channels)
 
     def forward(self, earlier: Tensor, later: Tensor) -> Tensor:
@@ -175,11 +189,11 @@ class EarlyFusionUNet(nn.Module):
         return self.decoder(features, earlier.shape[-2:])
 
 
-def build_model(name: str, *, pretrained: bool = True) -> nn.Module:
+def build_model(name: str, *, pretrained: bool = True, bands: int = 10) -> nn.Module:
     if name == "siamese":
-        return SiameseUNet(pretrained=pretrained)
+        return SiameseUNet(pretrained=pretrained, bands=bands)
     if name == "early_fusion":
-        return EarlyFusionUNet(pretrained=pretrained)
+        return EarlyFusionUNet(pretrained=pretrained, bands=bands)
     raise ValueError(f"unsupported model: {name}")
 
 

@@ -34,15 +34,19 @@ def annual_paths(site_root: Path, year: int) -> tuple[Path, Path]:
 def read_image(path: Path) -> tuple[NDArray[np.generic], NDArray[np.bool_], RasterSpec]:
     rasterio = _rasterio()
     with rasterio.open(path) as src:
-        data = src.read()
-        valid = np.all(src.read_masks() > 0, axis=0)
-        spec = RasterSpec(
-            width=src.width,
-            height=src.height,
-            count=src.count,
-            crs=str(src.crs) if src.crs else None,
-            transform=tuple(src.transform),
-        )
+        return read_image_dataset(src)
+
+
+def read_image_dataset(src: Any) -> tuple[NDArray[np.generic], NDArray[np.bool_], RasterSpec]:
+    data = src.read()
+    valid = np.all(src.read_masks() > 0, axis=0)
+    spec = RasterSpec(
+        width=src.width,
+        height=src.height,
+        count=src.count,
+        crs=str(src.crs) if src.crs else None,
+        transform=tuple(src.transform),
+    )
     valid &= np.all(np.isfinite(data), axis=0)
     return data, valid, spec
 

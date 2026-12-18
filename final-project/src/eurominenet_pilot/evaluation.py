@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -48,13 +49,14 @@ SUMMARY_METRICS = (
     "f1",
     "iou",
     "average_precision",
+    "stable_ground_false_positive_area_m2",
     "absolute_area_error_m2",
     "absolute_percentage_area_error",
     "forward_ms_per_patch_pair",
 )
 
 
-def _frozen_run(
+def read_run_record(
     run_dir: Path, training_config: dict[str, Any], normalization_sha256: str
 ) -> dict[str, Any]:
     receipt_path = run_dir / "run.json"
@@ -88,17 +90,37 @@ def _frozen_run(
 
 
 def _matched_seeds(runs: list[dict[str, Any]], config: dict[str, Any]) -> list[int]:
+    models = set(config["models"])
     identities = {(run["model"], run["seed"]) for run in runs}
     seeds = sorted({seed for _, seed in identities})
     if (
         not seeds
         or not set(seeds) <= set(config["seeds"])
-        or set(config["models"]) != set(MODELS)
-        or identities != {(model, seed) for model in MODELS for seed in seeds}
+        or not models
+        or not models <= set(MODELS)
+        or identities != {(model, seed) for model in models for seed in seeds}
         or len(identities) != len(runs)
     ):
         raise ValueError("supply one completed run per model for each matched, predeclared seed")
     return seeds
+
+
+def load_frozen_model(run_dir: Path, run: dict[str, Any]) -> torch.nn.Module:
+    checkpoint_path = run_dir / "best-validation-loss.pt"
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    if (
+        checkpoint["model_name"] != run["model"]
+        or checkpoint["seed"] != run["seed"]
+        or checkpoint["epoch"] != run["best_epoch"]
+        or checkpoint["validation_loss"] != run["best_validation_loss"]
+        or checkpoint["smoke_run"] is not False
+    ):
+        raise ValueError(f"checkpoint metadata differs from the frozen run: {checkpoint_path}")
+    bands = checkpoint.get("input_channels_per_date", 10)
+    model_options = {"bands": bands} if bands != 10 else {}
+    model = build_model(run["model"], pretrained=False, **model_options)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    return model
 
 
 def freeze_evaluation(
@@ -109,12 +131,17 @@ def freeze_evaluation(
     site_config: dict[str, Any],
 ) -> dict[str, Any]:
     """Record the comparison inputs without reading any scene imagery or labels."""
+    if (
+        training_config.get("input_bands", site_config["imagery"]["bands"])
+        != site_config["imagery"]["bands"]
+    ):
+        raise ValueError("training input bands differ from the site configuration")
     normalization = prepared_root / "normalization.json"
     load_normalization(normalization, len(site_config["imagery"]["bands"]))
     digest = sha256_file(normalization)
     runs = []
     for run_dir in run_dirs:
-        run = _frozen_run(run_dir, training_config, digest)
+        run = read_run_record(run_dir, training_config, digest)
         run["run_dir"] = os.path.relpath(run_dir.resolve(), manifest.parent.resolve())
         runs.append(run)
     seeds = _matched_seeds(runs, training_config)
@@ -155,6 +182,12 @@ def _scene_scores(
     return {
         **scores,
         "valid_pixels": int(scene.valid.sum()),
+        "valid_mask_sha256": hashlib.sha256(scene.valid.tobytes()).hexdigest(),
+        "stable_ground_false_positive_area_m2": (
+            int(np.count_nonzero((errors == 2) & scene.stable)) * pixel_area
+            if scene.stable is not None
+            else None
+        ),
         "average_precision": (
             float(average_precision_score(truth, probability[scene.valid])) if truth.any() else None
         ),
@@ -195,14 +228,14 @@ def _write_error_map(path: Path, errors: np.ndarray, scene: Scene, tags: dict[st
 def _average(rows: list[dict[str, Any]]) -> dict[str, float | None]:
     averages: dict[str, float | None] = {}
     for metric in SUMMARY_METRICS:
-        defined = [row[metric] for row in rows if row[metric] is not None]
+        defined = [row[metric] for row in rows if row.get(metric) is not None]
         averages[metric] = mean(defined) if defined else None
     return averages
 
 
 def _summarize(results: list[dict[str, Any]], seeds: list[int], split: str) -> dict[str, Any]:
     models = {}
-    for name in MODELS:
+    for name in sorted({run["model"] for run in results}):
         per_seed = [run for run in results if run["model"] == name]
         pair_keys = [(row["year_a"], row["year_b"]) for row in per_seed[0]["pairs"]]
         macro = _average([run["macro"] for run in per_seed])
@@ -225,6 +258,8 @@ def _summarize(results: list[dict[str, Any]], seeds: list[int], split: str) -> d
                 default=None,
             ),
         }
+    if set(models) != set(MODELS):
+        return {"matched_seeds": seeds, "models": models}
     gain = models["siamese"]["macro"]["f1"] - models["early_fusion"]["macro"]["f1"]
     return {
         "matched_seeds": seeds,
@@ -272,7 +307,7 @@ def evaluate(
     band_mean, band_std = load_normalization(normalization, len(site_config["imagery"]["bands"]))
     for run in runs:
         run_dir = manifest.parent / run["run_dir"]
-        actual = _frozen_run(run_dir, training_config, digest)
+        actual = read_run_record(run_dir, training_config, digest)
         if actual != {key: value for key, value in run.items() if key != "run_dir"}:
             raise ValueError(f"run receipt differs from the frozen manifest: {run_dir}")
 
@@ -287,22 +322,7 @@ def evaluate(
         staged = Path(temporary) / "result"
         for run in runs:
             model_name, seed = run["model"], run["seed"]
-            checkpoint_path = manifest.parent / run["run_dir"] / "best-validation-loss.pt"
-            checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-            if (
-                checkpoint["model_name"] != model_name
-                or checkpoint["seed"] != seed
-                or checkpoint["epoch"] != run["best_epoch"]
-                or checkpoint["validation_loss"] != run["best_validation_loss"]
-                or checkpoint["smoke_run"] is not False
-            ):
-                raise ValueError(
-                    f"checkpoint metadata differs from the frozen run: {checkpoint_path}"
-                )
-            model = build_model(model_name, pretrained=False)
-            model.load_state_dict(checkpoint["model_state_dict"])
-            del checkpoint
-            model.to(device)
+            model = load_frozen_model(manifest.parent / run["run_dir"], run).to(device)
             rows = []
             map_directory = staged / f"{model_name}-seed-{seed}"
             map_directory.mkdir(parents=True)

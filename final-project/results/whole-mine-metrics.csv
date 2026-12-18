@@ -1,0 +1,5 @@
+inputs,early_fusion_f1_pct,siamese_f1_pct,early_fusion_stable_ground_false_alarm_pct,siamese_stable_ground_false_alarm_pct
+Optical,11.98,13.75,0.26,0.34
+Optical + texture,12.30,15.28,0.40,0.22
+Optical + radar,13.99,17.72,0.34,0.21
+Optical + texture + radar,13.35,14.39,0.34,0.36

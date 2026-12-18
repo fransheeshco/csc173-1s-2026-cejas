@@ -62,6 +62,7 @@ class PatchDataset(Dataset[dict[str, Tensor | str | int]]):
         augment: bool = False,
         augmentation_seed: int = 173,
         allow_test: bool = False,
+        band_indices: list[int] | None = None,
     ) -> None:
         if split not in {"train", "validation", "test"}:
             raise ValueError(f"unsupported split: {split}")
@@ -71,6 +72,7 @@ class PatchDataset(Dataset[dict[str, Tensor | str | int]]):
         self.split = split
         self.augment = augment
         self.augmentation_seed = augmentation_seed
+        self.band_indices = band_indices
         self.epoch = 0
         with (prepared_root / "patch_manifest.csv").open(newline="", encoding="utf-8") as stream:
             rows = [row for row in csv.DictReader(stream) if row["split"] == split]
@@ -100,6 +102,9 @@ class PatchDataset(Dataset[dict[str, Tensor | str | int]]):
             image_b = patch["image_b"].astype(np.float32, copy=False)
             target = patch["target"].astype(np.uint8, copy=False)
             valid = patch["valid"].astype(np.uint8, copy=False)
+        if self.band_indices is not None:
+            image_a = image_a[self.band_indices]
+            image_b = image_b[self.band_indices]
         if self.augment:
             code = _augmentation_code(
                 self.augmentation_seed, self.epoch, record.patch_id

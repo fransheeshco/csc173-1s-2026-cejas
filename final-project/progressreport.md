@@ -9,7 +9,7 @@ The pilot completed all six formal training runs and the frozen 2023–2024 eval
 17 held-out year pairs and three matched seeds, Siamese achieved **0.6493 macro F1** and early
 fusion achieved **0.6135**. The **+0.0358** gain met the proposal’s **+0.03** decision
 criterion for Björkdal. Data-quality documentation and a broader review of what caused the mapped
-errors remain open. [Proposal](proposal.md) · [Results and comparison figure](README.md#final-held-out-results)
+errors remain open. [Proposal](proposal.md) · [Results and comparison figure](results/README.md#björkdal-pilot)
 
 ## Progress against the proposal
 
@@ -19,7 +19,7 @@ errors remain open. [Proposal](proposal.md) · [Results and comparison figure](R
 | **Completed** | Implemented both ResNet-18 U-Nets and passed the Colab GPU preflight, including synthetic checkpoint recovery. [Modeling contract](docs/modeling-and-training.md) · [Resume tests](tests/test_training_resume.py) |
 | **Completed** | Trained both models with seeds 173, 317, and 911. Froze the six best-validation-loss checkpoints and their validation-selected thresholds before final evaluation. [Training notebook](notebooks/model_training.ipynb) · [Evaluation notebook](notebooks/model_evaluation.ipynb) |
 | **Completed** | Ran the shared dense evaluator on 17 held-out year pairs and saved all 102 per-run error maps, metrics, compute measurements, and a presentation figure. [Shared evaluator](src/eurominenet_pilot/evaluation.py) · [Comparison figure](docs/figures/bjorkdal-2022-2024-model-comparison.png) |
-| **Partially documented** | Raster-grid checks and one visual site-identity quicklook are recorded. Exact TIFF band order and representative cross-year alignment overlays have no confirmation in the project records. [Raster validation](src/eurominenet_pilot/io.py) · [Dataset assumptions](README.md#dataset-assumptions-and-limitations) |
+| **Partially documented** | Raster-grid checks and one visual site-identity quicklook are recorded. Exact TIFF band order and representative cross-year alignment overlays have no confirmation in the project records. [Raster validation](src/eurominenet_pilot/io.py) · [Dataset assumptions](README.md#dataset) |
 | **Pending analysis** | Extend the qualitative review beyond the published example. The subset has no separate cloud-quality layer, and the label GeoTIFFs lack georeferencing. [Proposal](proposal.md) · [Preprocessing record](docs/preprocessing-checkpoint.md) |
 
 ## Data and methodology
@@ -133,7 +133,7 @@ can display those results with the held-out evaluation switch off.
 1. **Finish data-quality documentation.** Confirm the exact ordering of the 10 TIFF channels
    from authoritative metadata and record cross-year alignment overlays for representative
    development pairs. Record any discrepancy and its implications for interpreting the frozen
-   results. [Dataset assumptions](README.md#dataset-assumptions-and-limitations)
+   results. [Dataset assumptions](README.md#dataset)
 2. **Extend the qualitative error analysis.** Inspect additional held-out maps for false alarms
    and missed expansion around mine boundaries, tailings, vegetation, water, roads, and shadows.
    The published figure documents one matched example. [Proposal](proposal.md) · [Comparison figure](docs/figures/bjorkdal-2022-2024-model-comparison.png)

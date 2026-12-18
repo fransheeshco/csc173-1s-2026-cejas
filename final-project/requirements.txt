@@ -1,0 +1,3 @@
+# Install from the repository root: python -m pip install -r final-project/requirements.txt
+# Dependency versions are defined in pyproject.toml.
+-e .[training,dev]
