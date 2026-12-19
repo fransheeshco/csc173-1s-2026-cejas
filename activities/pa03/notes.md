@@ -16,6 +16,8 @@ Number of photos: 4
 
 ## My dataset (Part 7)
 
+[Download the Mouse and Deodorant photo dataset from Google Drive](https://drive.google.com/drive/folders/1u1RCA3nA_p2obbqQT-jlNzMCunnFE_46?usp=sharing).
+
 Categories: Computer Mouse vs. Deodorant
 Photos per category: 20 and 20
 How I took them (places, backgrounds, lighting, angles): a table, from the top, sides, darkened photos, lying down, and on the side.
