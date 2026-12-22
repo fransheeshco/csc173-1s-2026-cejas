@@ -79,6 +79,13 @@ Detecting mine expansion from satellite imagery requires distinguishing real lan
 - **Framework:** Python, PyTorch, Rasterio/GDAL, NumPy, Albumentations, scikit-learn, and Matplotlib. Training configurations and random seeds will be stored with the code.
 - **Hardware:** Google Colab with a T4 or L4 GPU. Mixed precision, small batches, and gradient accumulation will control memory use.
 
+### Project timeline
+
+- **4 December 2026.** Defined the Björkdal pilot, the early-fusion baseline, and the target gain of 0.03 macro F1 for the Siamese model.
+- **7–8 December.** Verified the Björkdal inputs, prepared the 2,060-patch cache, implemented both U-Nets, and checked that they could train in Colab. [Preprocessing record](docs/preprocessing-checkpoint.md) · [Colab smoke test](docs/model-smoke-checkpoint.md)
+- **By 14 December.** Completed six matched training runs, froze the checkpoints and thresholds, and evaluated both models on 17 held-out year pairs. [Pilot progress and results](progressreport.md#final-held-out-evaluation)
+- **By 18 December.** Completed the follow-up benchmark across 24 runs and five held-out mines, documented the optical, texture, and radar comparisons, and prepared the final report and browser demo. [Whole-mine results](results/README.md#whole-mine-benchmark) · [Final report and demo](README.md#demo)
+
 ## 6. Expected Challenges & Mitigations
 
 - **Challenge: One mine provides limited independent training diversity.****Mitigation:** Use all valid bitemporal combinations from 2015-2022 for development, apply conservative augmentation, initialize the encoder from pretrained weights, and state that the experiment is a feasibility case study rather than a general mine detector.
